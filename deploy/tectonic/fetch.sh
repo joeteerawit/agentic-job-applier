@@ -10,13 +10,13 @@
 #
 # Usage:
 #   deploy/tectonic/fetch.sh                # uses TECTONIC_VERSION default
-#   TECTONIC_VERSION=0.15.0 ./fetch.sh      # pin to a specific release
+#   TECTONIC_VERSION=0.17.0 ./fetch.sh      # pin to a specific release
 #
 # After running, commit the updated tarballs along with this script.
 
 set -euo pipefail
 
-TECTONIC_VERSION="${TECTONIC_VERSION:-0.15.0}"
+TECTONIC_VERSION="${TECTONIC_VERSION:-0.17.0}"
 DEST_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 declare -A ARCH_TO_TRIPLE=(

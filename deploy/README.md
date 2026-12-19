@@ -11,7 +11,7 @@
 
 ## Prerequisites
 
-1. Python 3.11+
+1. Python 3.15+
 2. `uv`
 3. Linux host with systemd
 4. Project cloned on host

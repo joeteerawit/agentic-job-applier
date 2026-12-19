@@ -35,7 +35,7 @@ COPY deploy/tectonic/tectonic-${TARGETARCH}.tar.gz /tmp/tectonic.tar.gz
 When bumping tectonic, run:
 
 ```bash
-TECTONIC_VERSION=0.15.0 deploy/tectonic/fetch.sh
+TECTONIC_VERSION=0.17.0 deploy/tectonic/fetch.sh
 ```
 
 The script downloads both arch tarballs from the

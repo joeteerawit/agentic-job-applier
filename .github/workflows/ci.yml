@@ -15,24 +15,25 @@ permissions:
 
 jobs:
   backend:
-    name: Backend (Python 3.11)
+    name: Backend (Python 3.15)
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: "3.15"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.14.0"
           enable-cache: true
           cache-dependency-glob: "uv.lock"
 
       - name: Sync dependencies
-        run: uv sync --frozen
+        run: uv sync --locked
 
       - name: Run pytest (deterministic only)
         # Live agent tests are skipped by default; they require --run-live-agent-e2e.
@@ -42,18 +43,18 @@ jobs:
         run: uv run mypy
 
   frontend:
-    name: Frontend (Node 22)
+    name: Frontend (Node 26)
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: dashboard
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "26"
           cache: "npm"
           cache-dependency-path: dashboard/package-lock.json
 

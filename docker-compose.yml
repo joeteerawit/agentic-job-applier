@@ -1,5 +1,5 @@
 # ============================================================
-# Single-service compose file (issue #61).
+# Compose file: one app service (issue #61).
 #
 #   docker compose up -d
 #
@@ -19,11 +19,25 @@
 # ============================================================
 
 services:
-  app:
+  # Images before the Python 3.15 upgrade ran as root. Hand their volumes to the
+  # unprivileged app user before it starts; a no-op once that is done.
+  volume-owner:
     build:
       context: .
       target: app
-    command: uv run --no-dev uvicorn api.main:app --host 0.0.0.0 --port 8000
+    user: root
+    command: chown -R ubuntu:ubuntu /app/data /app/logs
+    volumes:
+      - app-data:/app/data
+      - app-logs:/app/logs
+
+  app:
+    depends_on:
+      volume-owner:
+        condition: service_completed_successfully
+    build:
+      context: .
+      target: app
     ports:
       - "${API_PORT:-8000}:8000"
     env_file: .env
@@ -42,7 +56,7 @@ services:
       - ./config:/app/config
       - app-data:/app/data
       - app-logs:/app/logs
-      - tectonic-cache:/tectonic-cache
+      - tectonic-cache-0.17:/tectonic-cache
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
@@ -54,4 +68,6 @@ services:
 volumes:
   app-data:
   app-logs:
-  tectonic-cache:
+  # Named per tectonic release: a new volume starts from the image's prewarmed
+  # cache, an old one makes the first compile re-download everything.
+  tectonic-cache-0.17:

@@ -1,10 +1,10 @@
 # ============================================================
 # Stage 1: Build React dashboard
 # ============================================================
-FROM node:22-slim AS dashboard-build
+FROM node:26-slim AS dashboard-build
 WORKDIR /app/dashboard
 COPY dashboard/package.json dashboard/package-lock.json ./
-RUN npm install
+RUN npm ci
 COPY dashboard/ ./
 RUN npm run build
 
@@ -24,7 +24,9 @@ RUN npm run build
 # `latexmk` is also no longer installed; tectonic is the only
 # LaTeX engine and is verified at startup.
 # ============================================================
-FROM python:3.11-slim-bookworm AS app
+# Ubuntu LTS rather than python:*-slim: Debian leaves dozens of HIGH CVEs in its
+# base packages unfixed, Ubuntu patches them. glibc (not musl) for agent-browser.
+FROM ubuntu:26.04 AS app
 
 # Multi-arch tectonic shipping (issue #61 §"Locked design decisions" item 5):
 # tectonic does not publish a container image, so we COPY a host-prebuilt
@@ -34,19 +36,24 @@ FROM python:3.11-slim-bookworm AS app
 # `deploy/tectonic/fetch.sh`.
 ARG TARGETARCH
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# pebble is the base image's own service manager; nothing here starts it.
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
+    ca-certificates \
     curl \
     poppler-utils \
-    && rm -rf /var/lib/apt/lists/*
+    tzdata \
+    && rm -rf /var/lib/apt/lists/* /usr/bin/pebble
 
-# uv — fast Python package installer (pinned for reproducible builds).
-COPY --from=ghcr.io/astral-sh/uv:0.9.18 /uv /usr/local/bin/uv
-
-# Python dependencies — installed before the source copy so iterating on
-# code does not invalidate the dep layer.
+# Python and its dependencies — installed before the source copy so iterating
+# on code does not invalidate the dep layer. uv (pinned for reproducible
+# builds) is only mounted: the runtime uses the venv directly. The
+# interpreter's own pip is unused, so it is removed.
 WORKDIR /app
-COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev
+COPY pyproject.toml uv.lock .python-version ./
+ENV UV_PYTHON_INSTALL_DIR=/opt/python PATH="/app/.venv/bin:$PATH"
+RUN --mount=from=ghcr.io/astral-sh/uv:0.14.0,source=/uv,target=/usr/local/bin/uv \
+    uv sync --locked --no-dev --no-cache \
+    && rm -rf /opt/python/*/lib/python3.*/site-packages/pip*
 
 # Tectonic install — single statically-linked binary per arch. The
 # tarball is COPYed rather than fetched at build time so the build does
@@ -61,15 +68,19 @@ RUN tar -xzf /tmp/tectonic.tar.gz -C /usr/local/bin tectonic \
 # Tectonic stores its on-demand CTAN cache here; the compose file mounts
 # a named volume at this path so the cache survives container restarts.
 ENV XDG_CACHE_HOME=/tectonic-cache
-RUN mkdir -p /tectonic-cache && chmod 0777 /tectonic-cache
+# The app runs as the image's unprivileged uid 1000. It writes to these
+# directories, and to /app itself when the Settings page saves .env.
+RUN mkdir -p /tectonic-cache data logs config \
+    && chown ubuntu:ubuntu /app /tectonic-cache data logs config
 
 # Pre-warm the CTAN cache during the build so the first user-tailor
 # compile does not pay the full package-fetch round trip. The stub
 # imports every package the curated templates use.
 COPY deploy/tectonic-prewarm.tex /tmp/prewarm.tex
+USER ubuntu
 RUN cd /tmp \
     && tectonic -X compile --outdir /tmp prewarm.tex \
-    && rm -f /tmp/prewarm.tex /tmp/prewarm.pdf /tmp/prewarm.log /tmp/prewarm.aux
+    && rm -f /tmp/prewarm.pdf /tmp/prewarm.log /tmp/prewarm.aux
 
 # Tailor cold-cache compiles can take longer than the upstream default;
 # operators can override per-deployment via env if needed.
@@ -77,11 +88,11 @@ ENV TECTONIC_TIMEOUT_SECONDS=240
 
 # agent-browser — Rust CDP automation CLI for the apply-finisher agent.
 # Ships pre-built per arch so the image build does not run the CLI's
-# Chrome download step; we attach to host Chrome over CDP. glibc 2.36
-# in python:3.11-slim-bookworm satisfies the binary's only dynamic deps
+# Chrome download step; we attach to host Chrome over CDP. glibc 2.43
+# in ubuntu:26.04 satisfies the binary's only dynamic deps
 # (libc, libm, libpthread, libdl).
-COPY deploy/agent-browser/agent-browser-${TARGETARCH} /usr/local/bin/agent-browser
-RUN chmod +x /usr/local/bin/agent-browser && /usr/local/bin/agent-browser --version
+COPY --chmod=0755 deploy/agent-browser/agent-browser-${TARGETARCH} /usr/local/bin/agent-browser
+RUN agent-browser --version
 
 # Application source.
 COPY src/ ./src/
@@ -101,4 +112,4 @@ EXPOSE 8000
 # Default command: run the API. The API's lifespan spawns the discovery
 # / gate / tailor / apply loops as in-process asyncio tasks, so there is
 # no separate worker container to start.
-CMD ["uv", "run", "--no-dev", "uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
