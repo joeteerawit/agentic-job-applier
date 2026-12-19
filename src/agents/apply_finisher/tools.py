@@ -60,7 +60,7 @@ _FILL_COMBOBOX_TIMEOUT_SECONDS: float = 15.0
 #    `.select-shell .select__menu` sidesteps the collision entirely.
 #
 # 3. Field id is interpolated as a JS string literal — `_validate_field_id`
-#    rejects anything outside `[A-Za-z0-9_-]`, so it cannot escape the
+#    rejects anything outside `[A-Za-z0-9_-]` plus a final `[]`, so it cannot escape the
 #    literal. `target_option` is passed via JSON.stringify on the
 #    Python side (no shell quoting risk).
 _FILL_COMBOBOX_JS_TEMPLATE: str = """\
@@ -79,14 +79,17 @@ _FILL_COMBOBOX_JS_TEMPLATE: str = """\
 
   try {{ control.scrollIntoView({{ block: 'center', behavior: 'instant' }}); }} catch (e) {{}}
 
-  control.dispatchEvent(new PointerEvent('pointerdown', EVT));
-  control.dispatchEvent(new MouseEvent('mousedown', EVT));
-  control.dispatchEvent(new PointerEvent('pointerup', EVT));
-  control.dispatchEvent(new MouseEvent('mouseup', EVT));
+  const findMenu = () => shell.querySelector('[class*=\"select__menu\"]');
+  // A failed pick leaves the menu open, and another click would close it.
+  if (!findMenu()) {{
+    control.dispatchEvent(new PointerEvent('pointerdown', EVT));
+    control.dispatchEvent(new MouseEvent('mousedown', EVT));
+    control.dispatchEvent(new PointerEvent('pointerup', EVT));
+    control.dispatchEvent(new MouseEvent('mouseup', EVT));
+    await new Promise(r => setTimeout(r, 500));
+  }}
 
-  await new Promise(r => setTimeout(r, 500));
-
-  const menu = shell.querySelector('[class*=\"select__menu\"]');
+  const menu = findMenu();
   if (!menu) return JSON.stringify({{ ok: false, step: 'open_menu', error: 'menu did not mount after click' }});
 
   const opts = Array.from(menu.querySelectorAll('[role=\"option\"], [class*=\"select__option\"]'));
@@ -118,9 +121,10 @@ _FILL_COMBOBOX_JS_TEMPLATE: str = """\
 
   await new Promise(r => setTimeout(r, 300));
 
-  const sv = shell.querySelector('.select__single-value')?.textContent?.trim() || '';
+  const sv = Array.from(shell.querySelectorAll('.select__single-value, .select__multi-value__label'))
+    .map(v => v.textContent.trim()).join(', ');
   if (!sv) {{
-    return JSON.stringify({{ ok: false, step: 'verify', error: 'pick fired but .select__single-value is empty' }});
+    return JSON.stringify({{ ok: false, step: 'verify', error: 'pick fired but no selected value is shown' }});
   }}
   return JSON.stringify({{ ok: true, picked: sv }});
 }})()
@@ -132,8 +136,9 @@ _FILL_COMBOBOX_JS_TEMPLATE: str = """\
 _VERIFY_COMBOBOX_JS_TEMPLATE: str = (
     "var el=document.getElementById('{field_id}');"
     "var s=el&&el.closest('.select-shell');"
-    "var sv=s&&s.querySelector('[class*=\"single-value\"]');"
-    "sv?sv.textContent:'EMPTY'"
+    "var sv=s?Array.from(s.querySelectorAll("
+    "'[class*=\"single-value\"], [class*=\"multi-value__label\"]')):[];"
+    "sv.map(v=>v.textContent).join(', ')||'EMPTY'"
 )
 
 # Native HTMLInputElement-value setter + dispatched input event. This
@@ -188,7 +193,8 @@ def _validate_field_id(field_id: str) -> str:
     The narrow combobox helpers interpolate ``field_id`` into a JS
     string. Single quotes / angle brackets would either escape the
     literal or trip the prompt-injection guard. Greenhouse / Ashby
-    field ids match ``[A-Za-z0-9_\\-]+`` in practice.
+    field ids match ``[A-Za-z0-9_\\-]+`` in practice, and Greenhouse
+    ends the id of a multi-select with ``[]``.
 
     Also rejects snapshot-ref shape (``eN`` where ``N`` is purely
     digits) — those are agent-browser refs, not DOM ids, and the
@@ -212,10 +218,10 @@ def _validate_field_id(field_id: str) -> str:
     allowed = set(
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
     )
-    if not set(stripped).issubset(allowed):
+    if not set(stripped.removesuffix("[]")).issubset(allowed):
         raise ModelRetry(
             f"field_id {field_id!r} contains characters outside "
-            "[A-Za-z0-9_-]. Use the bare DOM id from the snapshot."
+            "[A-Za-z0-9_-] plus a final []. Use the bare DOM id from the snapshot."
         )
     if (
         len(stripped) >= 2
@@ -343,6 +349,9 @@ async def fill_combobox(
     exact: bool = False,
 ) -> str:
     """Open a React-Select combobox, pick an option, and verify the commit.
+
+    For a multi-select (its DOM id ends in ``[]``), call once per option;
+    the result lists everything selected so far.
 
     Purpose:
         One agent-browser ``eval`` invocation that drives the React-Select
