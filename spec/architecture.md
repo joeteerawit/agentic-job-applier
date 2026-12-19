@@ -196,7 +196,7 @@ sequenceDiagram
 3. **React-Select v4 picks require a manual PointerEvent sequence.** Bare `click` events do not commit. The 8-tool `fill_combobox` helper dispatches `PointerEvent(pointerdown) + MouseEvent(mousedown) + PointerEvent(pointerup) + MouseEvent(mouseup) + click` and verifies `.select__single-value` after (`src/agents/apply_finisher/tools.py:44-127`).
 4. **Image-baked dashboard.** `dashboard/dist/` is COPYed into the image at build time. Live UI updates need `docker cp dashboard/dist/. agentic-job-applier-app-1:/app/dashboard/dist/` (memory: `project_dashboard_served_from_dist`).
 5. **Single-writer SQLite.** Heavy parallel writes serialize on `BEGIN IMMEDIATE`. Acceptable for single-user local; horizontal scale requires PostgreSQL or a queue.
-6. **Tectonic CTAN cache fragility.** First user tailor without prewarm pays a 30-60s package fetch. Prewarm at image build amortizes this; cache lives in a dedicated `tectonic-cache` volume (`Dockerfile:61-72`).
+6. **Tectonic CTAN cache fragility.** First user tailor without prewarm pays a 30-60s package fetch. Prewarm at image build amortizes this; cache lives in a dedicated `tectonic-cache-0.17` volume (`Dockerfile:61-72`).
 7. **Chrome 148+ host check.** Container connections to `host.docker.internal:9222` fail without the `Host: localhost:<port>` override applied at the probe and the Playwright handshake (`src/agents/apply_worker/browser.py:158-199`, `tests/test_cdp_host_header_override.py`).
 8. **Legacy `*_yaml_path` columns** on `tailor_runs` and `review_runs` are still written but semantically dead post-Phase-3 (`.tex` is the source of truth). Planned cleanup; no consumers today.
 

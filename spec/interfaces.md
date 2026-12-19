@@ -437,7 +437,7 @@ config/
     └── <name>_YYYYMMDD_HHMMSS.yaml          # wizard writes these on every save
 ```
 
-The Docker named volumes are `app-data` (everything under `/app/data`), `app-logs` (`/app/logs`), and `tectonic-cache` (`/tectonic-cache`, mapped via `XDG_CACHE_HOME`). `./config:/app/config` is a bind mount so users edit YAML files directly on the host.
+The Docker named volumes are `app-data` (everything under `/app/data`), `app-logs` (`/app/logs`), and `tectonic-cache-0.17` (`/tectonic-cache`, mapped via `XDG_CACHE_HOME`). `./config:/app/config` is a bind mount so users edit YAML files directly on the host.
 
 ## 6. External-process interfaces
 

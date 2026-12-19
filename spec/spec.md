@@ -24,12 +24,12 @@ This is the complete spec in one file. For AI-agent context windows, prefer the 
 
 ### Stack
 
-- **Backend:** Python 3.11+, FastAPI 0.123.10, Uvicorn 0.40.0
+- **Backend:** Python 3.15+, FastAPI 0.168.3, Uvicorn 0.58.0
 - **Database:** SQLite via aiosqlite 0.22.1, WAL journal mode
-- **LLM SDK:** openai 2.38.0, instructor 1.15.1, pydantic-ai-slim 1.102.0, litellm 1.82.1
+- **LLM SDK:** openai 3.74.1, instructor 1.18.0, pydantic-ai-slim 2.82.0, litellm 1.114.2
 - **LaTeX:** tectonic (multi-arch musl binary vendored under `deploy/tectonic/`)
-- **Browser:** playwright 1.60.0 + agent-browser Rust CDP CLI (vendored under `deploy/agent-browser/`)
-- **Frontend:** Node.js 22+, React 19, Vite 8, TypeScript 5.9, TanStack Query 5.90, Tailwind 4.2, Monaco editor
+- **Browser:** playwright 1.66.1 + agent-browser Rust CDP CLI (vendored under `deploy/agent-browser/`)
+- **Frontend:** Node.js 26+, React 19, Vite 8, TypeScript 6.0, TanStack Query 5.108, Tailwind 4.3, Monaco editor
 
 Dependency pinning is strict `==` only.
 
@@ -109,7 +109,7 @@ graph LR
   CFGDIR --> DEFER[defer_rules.yaml]
 ```
 
-Docker named volumes: `app-data` (everything under `/app/data`), `app-logs`, `tectonic-cache`. `./config:/app/config` is a host bind mount so users edit YAML directly.
+Docker named volumes: `app-data` (everything under `/app/data`), `app-logs`, `tectonic-cache-0.17`. `./config:/app/config` is a host bind mount so users edit YAML directly.
 
 ---
 
@@ -953,32 +953,32 @@ All wizard state is React `useState` — reload = restart. The final `await refe
 
 Strict `==` pinning. Runtime highlights:
 
-- **HTTP/API:** fastapi 0.123.10, uvicorn 0.40.0, httpx 0.28.1, aiohttp 3.13.3, curl-cffi 0.15.0
+- **HTTP/API:** fastapi 0.168.3, uvicorn 0.58.0, httpx 0.29.0, aiohttp 3.14.5, curl-cffi 0.17.1
 - **DB:** aiosqlite 0.22.1
-- **LLM:** openai 2.38.0, instructor 1.15.1, pydantic-ai-slim 1.102.0, litellm 1.82.1
-- **Validation:** pydantic 2.12.5, pyyaml 6.0.3
-- **Resume pipeline:** playwright 1.60.0, pypdf 4.3.1, texsoup 0.3.3, markdownify 1.2.2
-- **Fetchers:** python-jobspy 1.1.82, rapidfuzz 3.13.0
-- **Utilities:** loguru 0.7.3, python-dotenv 1.2.1, cryptography 46.0.6 (declared but unused for storage)
+- **LLM:** openai 3.74.1, instructor 1.18.0, pydantic-ai-slim 2.82.0, litellm 1.114.2
+- **Validation:** pydantic 2.14.4, pyyaml 6.0.5
+- **Resume pipeline:** playwright 1.66.1, pypdf 7.4.2, texsoup 0.3.3, markdownify 1.2.4
+- **Fetchers:** python-jobspy 1.5.0, rapidfuzz 4.0.1
+- **Utilities:** loguru 0.8.0, python-dotenv 1.2.4, cryptography 51.0.1 (declared but unused for storage)
 
 `anthropic`, `google-genai`, `google-adk` are declared but currently not used at runtime — reserved for future provider work.
 
-Dev: pytest 9.0.2, pytest-asyncio 1.3.0, hypothesis 6.135.4, mutmut 2.5.1 (scoped to `src/fetchers/linkedin_fetcher.py`), mypy 1.19.1 (strict on `api/`, `src/`, `scripts/`, `tests/`), pip-audit 2.10.0.
+Dev: pytest 9.2.0, pytest-asyncio 1.5.0, hypothesis 6.177.1, mutmut 2.5.1 (scoped to `src/fetchers/linkedin_fetcher.py`), mypy 2.5.0 (strict on `api/`, `src/`, `scripts/`, `tests/`), pip-audit 2.10.1.
 
 ### Node (`dashboard/package.json`)
 
-react 19, react-router-dom 7, @tanstack/react-query 5.90, @base-ui-components/react 1.3, tailwindcss 4.2, recharts 3.8, @monaco-editor/react 4.7, lucide-react 1.7, vite 8, typescript 5.9, vitest 4.1.
+react 19, react-router-dom 7, @tanstack/react-query 5.108, @base-ui-components/react 1.3, tailwindcss 4.3, recharts 3.11, @monaco-editor/react 4.7, lucide-react 1.94, vite 8, typescript 6.0, vitest 5.1.
 
 ### Host binaries
 
-- **tectonic** — vendored multi-arch musl tarballs at `deploy/tectonic/tectonic-{amd64,arm64}.tar.gz`. Refreshed via `deploy/tectonic/fetch.sh`. CTAN cache survives in the `tectonic-cache` Docker volume.
-- **agent-browser** — vendored Rust CDP CLI at `deploy/agent-browser/agent-browser-{amd64,arm64}`. glibc 2.36+ required (python:3.11-slim-bookworm provides it).
+- **tectonic** — vendored multi-arch musl tarballs at `deploy/tectonic/tectonic-{amd64,arm64}.tar.gz`. Refreshed via `deploy/tectonic/fetch.sh`. CTAN cache survives in the `tectonic-cache-0.17` Docker volume.
+- **agent-browser** — vendored Rust CDP CLI at `deploy/agent-browser/agent-browser-{amd64,arm64}`. needs glibc (ubuntu:26.04 provides 2.43).
 - **Host Chrome** — user-started with `--remote-debugging-port=9222`. Not in-container.
 - **Simplify Copilot v2.4.x** — browser extension on host Chrome.
 
 ### Docker path
 
-Single service via `docker compose up -d`. Two-stage build (`dashboard-build` → `app`), multi-arch via BuildKit `TARGETARCH`. Volumes: `app-data`, `app-logs`, `tectonic-cache` (named) + `./config:/app/config` (bind). Healthcheck on `/api/health` with 60s start period. Operator wrappers: `scripts/docker/{start,stop,restart}_stack.sh`.
+Single service via `docker compose up -d`. Two-stage build (`dashboard-build` → `app`), multi-arch via BuildKit `TARGETARCH`. Volumes: `app-data`, `app-logs`, `tectonic-cache-0.17` (named) + `./config:/app/config` (bind). Healthcheck on `/api/health` with 60s start period. Operator wrappers: `scripts/docker/{start,stop,restart}_stack.sh`.
 
 ### Linux systemd path
 
@@ -1007,7 +1007,7 @@ graph TB
   subgraph Volumes
     APPDATA[app-data → /app/data]
     APPLOGS[app-logs → /app/logs]
-    TECTCACHE[tectonic-cache → /tectonic-cache]
+    TECTCACHE[tectonic-cache-0.17 → /tectonic-cache]
     CFGBIND[./config → /app/config]
   end
 

@@ -143,6 +143,13 @@ Adzuna is a free, API-backed job aggregator covering 12+ countries. It's used he
 
 Enter them in Step 6 of the onboarding wizard (or under **Settings → API Keys**). The wizard validates the credentials against the live API before saving, so typos are caught immediately. Once saved, `adzuna.enabled` in `config/companies.yaml` is flipped on automatically and the fetcher runs on every discovery cycle.
 
+## Upgrading from an image that ran as root
+
+The app container now runs as uid 1000. `docker compose up -d --build` hands the existing
+volumes to that user through the one-shot `volume-owner` service. `./config` is a bind mount
+it does not touch: on a Linux host whose user is not uid 1000, run
+`sudo chown -R 1000 config`, or the Settings page cannot save. Docker Desktop needs nothing.
+
 ## Operational commands
 
 ```bash
@@ -184,7 +191,7 @@ User-facing YAML files live under `config/` and are persisted via the Docker `./
 
 Use this path if you are contributing or running individual workers without Docker.
 
-Prerequisites: Python 3.11+, [`uv`](https://docs.astral.sh/uv/), Node.js 20+. The tailor worker requires `tectonic` (`brew install tectonic` on macOS); the apply worker needs a host Chrome running with `--remote-debugging-port=9222`. Playwright drives that host Chrome over CDP — no in-image browser is installed.
+Prerequisites: Python 3.15+, [`uv`](https://docs.astral.sh/uv/), Node.js 26+. The tailor worker requires `tectonic` (`brew install tectonic` on macOS); the apply worker needs a host Chrome running with `--remote-debugging-port=9222`. Playwright drives that host Chrome over CDP — no in-image browser is installed.
 
 ```bash
 git clone https://github.com/joeyspagnoli/agentic-job-applier.git
@@ -272,12 +279,13 @@ Frontend (dashboard):
 
 ```bash
 npm --prefix dashboard run lint        # ESLint with --max-warnings 0
-npm --prefix dashboard run typecheck   # tsc --noEmit
+npm --prefix dashboard run typecheck   # tsc -b
 npm --prefix dashboard run test        # Vitest with coverage
 npm --prefix dashboard run format:check
 ```
 
-CI runs the same commands. Run them locally before opening a PR.
+CI runs the same commands. Run them locally before opening a PR, or run
+`scripts/quality-gate.sh` for all of them plus the security scans (needs Docker and `jq`).
 
 ## Deployment (Linux/systemd)
 

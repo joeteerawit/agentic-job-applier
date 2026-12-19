@@ -57,7 +57,7 @@ The gate has been removed (single-user local threat model), but the change is a 
 
 ### LaTeX compile silent failures
 
-Tectonic resolves CTAN packages on demand into the shared `tectonic-cache` volume. If a build's prewarm step misses a package (the resume template uses something `deploy/tectonic-prewarm.tex` doesn't import), the first user tailor pays a 30-60s fetch. If that fetch times out under bad network, compilation might produce a truncated PDF or fail with a generic `ResumeCompileError`.
+Tectonic resolves CTAN packages on demand into the shared `tectonic-cache-0.17` volume. If a build's prewarm step misses a package (the resume template uses something `deploy/tectonic-prewarm.tex` doesn't import), the first user tailor pays a 30-60s fetch. If that fetch times out under bad network, compilation might produce a truncated PDF or fail with a generic `ResumeCompileError`.
 
 **Mitigation:** the 240s `TECTONIC_TIMEOUT_SECONDS` default is conservative. Add structured logging in `base_compile.py` and `compiler.py` that surfaces the tectonic stderr verbatim when compile fails, so an operator can see "package X failed to fetch" rather than a generic error.
 

@@ -16,9 +16,9 @@ agree to uphold it.
 
 ### Prerequisites
 
-- Python 3.11 or newer
+- Python 3.15 or newer
 - [`uv`](https://docs.astral.sh/uv/) for Python dependency management
-- Node.js 20 or newer (for the dashboard)
+- Node.js 26 or newer (for the dashboard)
 - Optional: `latexmk` and the `pi` CLI for the resume tailor / review pipelines
 - Optional: Chrome + Playwright for the apply worker
 
@@ -82,7 +82,7 @@ strict checks without `# type: ignore` unless there is a clear third-party reaso
 
 ```bash
 npm --prefix dashboard run lint        # ESLint, --max-warnings 0
-npm --prefix dashboard run typecheck   # tsc --noEmit
+npm --prefix dashboard run typecheck   # tsc -b
 npm --prefix dashboard run test        # Vitest with coverage
 npm --prefix dashboard run format:check  # Prettier
 npm --prefix dashboard run build       # production build
@@ -103,6 +103,12 @@ git config core.hooksPath .githooks
 After that, `git push` automatically runs backend pytest + mypy and dashboard
 lint + typecheck + vitest. Use `git push --no-verify` to bypass in an
 emergency.
+
+### Full quality gate
+
+`scripts/quality-gate.sh` runs the CI checks plus OSV-Scanner, Semgrep and a Trivy
+scan of the built image, all on your machine, and prints PASS or FAIL per check. It
+gates a commit (default `HEAD`), so commit first. Needs Docker, `uv`, Node.js and `jq`.
 
 ## Coding Standards
 

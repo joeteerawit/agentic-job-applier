@@ -8,20 +8,20 @@ Agentic Job Applier is a self-hosted Python + TypeScript application that crawls
 
 ### Primary stack
 
-- **Backend runtime:** Python 3.11+ (`pyproject.toml:7`)
-- **Backend framework:** FastAPI 0.123.10 + Uvicorn 0.40.0 (`pyproject.toml:15,36`)
+- **Backend runtime:** Python 3.15+ (`pyproject.toml:7`)
+- **Backend framework:** FastAPI 0.168.3 + Uvicorn 0.58.0 (`pyproject.toml:15,36`)
 - **Database:** SQLite via aiosqlite 0.22.1 (`pyproject.toml:10`, `src/database/db_manager.py:25`)
-- **LLM SDK:** openai 2.38.0, instructor 1.15.1, pydantic-ai-slim 1.102.0, litellm 1.82.1 (`pyproject.toml:24,20,28,21`)
+- **LLM SDK:** openai 3.74.1, instructor 1.18.0, pydantic-ai-slim 2.82.0, litellm 1.114.2 (`pyproject.toml:24,20,28,21`)
 - **LaTeX engine:** tectonic (multi-arch musl binary, vendored under `deploy/tectonic/`)
-- **Browser automation:** playwright 1.60.0 + agent-browser (Rust CDP CLI, vendored under `deploy/agent-browser/`)
-- **Frontend runtime:** Node.js 22+ (`Dockerfile:4`)
-- **Frontend framework:** React 19 + Vite 8 + TypeScript 5.9 + TanStack Query 5.90 + Tailwind 4.2 + Monaco editor (`dashboard/package.json`)
-- **Job-board client:** python-jobspy 1.1.82 (Indeed/LinkedIn/Glassdoor aggregator), curl-cffi 0.15.0 (TLS fingerprint bypass for LinkedIn) (`pyproject.toml:33,18`)
+- **Browser automation:** playwright 1.66.1 + agent-browser (Rust CDP CLI, vendored under `deploy/agent-browser/`)
+- **Frontend runtime:** Node.js 26+ (`Dockerfile:4`)
+- **Frontend framework:** React 19 + Vite 8 + TypeScript 6.0 + TanStack Query 5.108 + Tailwind 4.3 + Monaco editor (`dashboard/package.json`)
+- **Job-board client:** python-jobspy 1.5.0 (Indeed/LinkedIn/Glassdoor aggregator), curl-cffi 0.17.1 (TLS fingerprint bypass for LinkedIn) (`pyproject.toml:33,18`)
 - **Dependency pinning:** Strict `==` only (memory: `feedback_dependency_pinning`)
 
 ### Supported vs. utility languages
 
-- **Primary implementation/runtime:** Python 3.11+ for the API, supervisor, agents, fetchers, database layer, and worker scripts; TypeScript 5.9 for the dashboard SPA.
+- **Primary implementation/runtime:** Python 3.15+ for the API, supervisor, agents, fetchers, database layer, and worker scripts; TypeScript 6.0 for the dashboard SPA.
 - **Utility/support languages:**
   - Shell scripts under `scripts/docker/` (start/stop/restart) and `deploy/` (systemd helpers)
   - LaTeX (`config/resume.tex`, `deploy/tectonic-prewarm.tex`) — user-edited template + build-time cache warmer
