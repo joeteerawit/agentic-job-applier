@@ -3160,7 +3160,7 @@ The --cdp flag accepts either:
 
 - A port number (e.g., 9222 ) for local connections via http://localhost:{port}
 
-- A full WebSocket URL (e.g., wss://... or ws://... ) for remote browser services
+- A full WebSocket URL (e.g., wss://... or ws://... ) for remote browser services <!-- nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket -->
 
 
 This enables control of:

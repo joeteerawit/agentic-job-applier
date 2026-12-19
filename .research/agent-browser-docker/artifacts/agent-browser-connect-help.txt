@@ -7,7 +7,7 @@ This allows controlling browsers, Electron apps, or remote browser services.
 
 Arguments:
   <port>               Local port number (e.g., 9222)
-  <url>                Full WebSocket URL (ws://, wss://, http://, https://)
+  <url>                Full WebSocket URL (ws://, wss://, http://, https://)  # nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket
 
 Supported URL formats:
   - Port number: 9222 (connects to http://localhost:9222)

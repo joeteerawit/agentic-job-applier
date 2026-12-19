@@ -24,7 +24,7 @@
 ```rust
 "connect" => {
     let endpoint = rest.first().ok_or_else(|| ParseError::MissingArguments { ... })?;
-    if endpoint.starts_with("ws://") || endpoint.starts_with("wss://")
+    if endpoint.starts_with("ws://") || endpoint.starts_with("wss://") // nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket
        || endpoint.starts_with("http://") || endpoint.starts_with("https://")
     {
         Ok(json!({ "id": id, "action": "launch", "cdpUrl": endpoint }))

@@ -91,7 +91,7 @@ The CLI is essentially a thin client over a local IPC protocol. The daemon owns 
 Three launch modes, all selected from CLI flags (`cli/src/main.rs:887-1185`):
 
 1. **Spawn its own Chrome** (default). `native::cdp::chrome::ChromeProcess` (cdp/chrome.rs:8-87) `Command::new(chrome_exe)`-spawns Chrome with `--remote-debugging-port=<free>` and a temp `--user-data-dir`. Cleanup on `Drop` kills the process group on Unix.
-2. **Attach to an existing Chrome over CDP.** `--cdp <port|url>` (main.rs:928-1019) sends `{"action": "launch", "cdpPort": 9222}` or `{"action": "launch", "cdpUrl": "ws://..."}`. The daemon does HTTP `/json/version` discovery (`cdp/discovery.rs:20-65`) to find the actual browser-level WebSocket URL, then connects via `tokio-tungstenite`.
+2. **Attach to an existing Chrome over CDP.** `--cdp <port|url>` (main.rs:928-1019) sends `{"action": "launch", "cdpPort": 9222}` or `{"action": "launch", "cdpUrl": "ws://..."}`. The daemon does HTTP `/json/version` discovery (`cdp/discovery.rs:20-65`) to find the actual browser-level WebSocket URL, then connects via `tokio-tungstenite`. <!-- nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket -->
 3. **Auto-discover a running Chrome.** `--auto-connect` (main.rs:887-923) sends `{"action": "launch", "autoConnect": true}`. The daemon scans known ports for a live CDP endpoint.
 
 Cloud providers (`--provider browserbase|browserless|browser-use|kernel|agentcore`) follow path #2 by routing through `native::providers::connect_provider` (`providers.rs:26-69`) which calls the provider's API to obtain a CDP URL, then connects normally.
