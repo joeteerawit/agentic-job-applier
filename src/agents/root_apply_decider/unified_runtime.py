@@ -15,7 +15,13 @@ from loguru import logger
 from src.providers.types import AIProvider, CompletionMessage, CompletionRequest, CompletionResponse
 
 from .agent import parse_gate_response
-from .prompts import ROOT_APPLY_DECIDER_INSTRUCTION, build_gate_payload
+from .prompts import (
+    ROOT_APPLY_DECIDER_INSTRUCTION,
+    WORLDWIDE_REMOTE_INSTRUCTION,
+    build_gate_payload,
+    is_worldwide_evidence,
+    requires_worldwide_remote,
+)
 from .schemas import ApplyDecision, GateRunResult
 
 
@@ -70,10 +76,14 @@ async def run_gate_with_provider(
         ProviderError: When the AI provider call fails.
     """
     payload_text = build_gate_payload(job)
+    worldwide_only = requires_worldwide_remote()
+    instruction = ROOT_APPLY_DECIDER_INSTRUCTION
+    if worldwide_only:
+        instruction += WORLDWIDE_REMOTE_INSTRUCTION
 
     request = CompletionRequest(
         messages=[
-            CompletionMessage(role="system", content=ROOT_APPLY_DECIDER_INSTRUCTION),
+            CompletionMessage(role="system", content=instruction),
             CompletionMessage(role="user", content=payload_text),
         ],
         temperature=0.1,
@@ -98,4 +108,12 @@ async def run_gate_with_provider(
         provider=response.provider,
         model=response.model,
     )
+    if worldwide_only and gate_result.decision == ApplyDecision.APPLY:
+        evidence = gate_result.debug.location_evidence
+        if not is_worldwide_evidence(evidence, job):
+            logger.info("Gate APPLY overruled, no worldwide evidence: {!r}", evidence)
+            gate_result.decision = ApplyDecision.SKIP
+            gate_result.debug.explanation = (
+                f"Not proven open to the candidate's country: {evidence!r}"
+            )
     return GateRunOutcome(result=gate_result, response=response)

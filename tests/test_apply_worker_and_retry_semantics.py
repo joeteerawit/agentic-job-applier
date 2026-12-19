@@ -350,6 +350,10 @@ async def _seed_apply_candidate(
 
     assert db.conn is not None
     await db.conn.execute(
+        "UPDATE job_postings SET status = 'QUALIFIED' WHERE job_hash = ?",
+        (job.job_hash,),
+    )
+    await db.conn.execute(
         """
         INSERT INTO review_runs (
             id,
@@ -1611,7 +1615,7 @@ async def test_claim_next_apply_job_skips_job_applied_with_other_resume() -> Non
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("job_status", "claimable"), [("QUALIFIED", True), ("FILTERED", False)]
+    ("job_status", "claimable"), [("QUALIFIED", True), ("FILTERED", False), ("NEW", False)]
 )
 async def test_claim_next_apply_job_uses_base_resume_jobs_unless_filtered(
     job_status: str, claimable: bool

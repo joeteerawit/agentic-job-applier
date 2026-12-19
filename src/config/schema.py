@@ -83,6 +83,8 @@ class LocationPrefs(BaseModel):
         preferred_cities: Ordered list of preferred work cities.
         willing_remote: Whether the candidate accepts fully-remote roles.
         willing_hybrid: Whether the candidate accepts hybrid roles.
+        remote_worldwide_only: When true, the gate keeps only jobs whose
+            posting explicitly lets the candidate's country apply.
     """
 
     model_config = ConfigDict(extra="allow")
@@ -91,6 +93,7 @@ class LocationPrefs(BaseModel):
     preferred_cities: list[str] = Field(default_factory=list)
     willing_remote: bool = True
     willing_hybrid: bool = True
+    remote_worldwide_only: bool = False
 
     @field_validator("willing_to_relocate", mode="before")
     @classmethod

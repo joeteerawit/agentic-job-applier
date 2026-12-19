@@ -28,6 +28,10 @@ class GateDebugInfo(BaseModel):
         default=None,
         description="Short explanation of why the gate chose APPLY or SKIP.",
     )
+    location_evidence: str | None = Field(
+        default=None,
+        description="Posting text showing the candidate's country is eligible.",
+    )
     preference_matches: list[str] = Field(
         default_factory=list,
         description="Candidate preferences or strengths that matched the role.",

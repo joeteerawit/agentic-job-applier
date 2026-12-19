@@ -94,6 +94,7 @@ def _extract_debug_info(parsed_json: Mapping[str, Any]) -> GateDebugInfo:
     return GateDebugInfo(
         confidence=parsed_json.get("confidence"),
         explanation=parsed_json.get("explanation"),
+        location_evidence=parsed_json.get("location_evidence"),
         preference_matches=list(parsed_json.get("preference_matches") or []),
         preference_conflicts=list(parsed_json.get("preference_conflicts") or []),
     )

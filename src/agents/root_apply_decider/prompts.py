@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import html
 import os
+import re
 from functools import lru_cache
 from pathlib import Path
 from collections.abc import Mapping
@@ -43,9 +45,28 @@ You may also include:
 Do not return markdown fences or any text outside the JSON object.
 """.strip()
 
+WORLDWIDE_REMOTE_INSTRUCTION = """
+
+Location eligibility (strict, overrides every bias toward APPLY):
+- The candidate works remotely from their own country. Return APPLY only when the posting explicitly lets people there apply: it hires worldwide, globally or from anywhere, or it names the candidate's country or whole region.
+- "Remote" or "Distributed" alone is NOT enough. If eligibility is unclear, return SKIP.
+- Return SKIP when remote work is limited to other countries, states, regions or time zones (e.g. "remote in the US", "anywhere between the US East Coast and Europe", "Remote, EMEA"), or needs work authorization, residence or office attendance elsewhere.
+- A worldwide company, customer base or team does not make the role worldwide. The most specific statement about this role wins.
+
+For APPLY, also include this required field:
+- "location_evidence": the exact sentence or location value, copied word for word from the posting, that lets the candidate apply from their country.
+""".rstrip()
+
+# A quote must name a worldwide or Asia-wide scope; "Remote" alone proves nothing.
+_WORLDWIDE_SCOPE = re.compile(
+    r"world|global|anywhere|any (country|location)|all countries|countries, including|\basia|apac|thailand",
+    re.IGNORECASE,
+)
+
 DEFAULT_CANDIDATE_PROFILE_PATH = "config/candidate_profile.yaml"
 MAX_PROMPT_CONTEXT_CHARS = 2_000
-MAX_DESCRIPTION_CHARS = 4_000
+# Location limits usually sit at the end of a posting, so keep the tail.
+MAX_DESCRIPTION_CHARS = 20_000
 MAX_REQUIREMENTS_CHARS = 2_000
 WORK_AUTH_STATUS_YES = "yes"
 WORK_AUTH_STATUS_NO = "no"
@@ -404,6 +425,49 @@ def load_candidate_context() -> str:
         profile_path,
     )
     return ROOT_APPLY_DECIDER_CANDIDATE_CONTEXT_FALLBACK
+
+
+def requires_worldwide_remote() -> bool:
+    """Tell whether the profile accepts only jobs open to the candidate's country.
+
+    Purpose:
+        Switch on the strict location rule for candidates who work remotely.
+    Args:
+        None.
+    Output:
+        Returns `apply_prefs.location_preferences.remote_worldwide_only`.
+    """
+
+    try:
+        data = yaml.safe_load(_resolve_candidate_profile_path().read_text("utf-8"))
+    except (OSError, yaml.YAMLError):
+        return False
+    prefs = _coerce_mapping(_coerce_mapping(data).get("apply_prefs"))
+    location = _coerce_mapping(prefs.get("location_preferences"))
+    return location.get("remote_worldwide_only") is True
+
+
+def is_worldwide_evidence(quote: object, job: Mapping[str, Any]) -> bool:
+    """Check that a location quote is real and names a worldwide scope.
+
+    Purpose:
+        Stop the model from approving a local-only remote job on its word alone.
+    Args:
+        quote: `location_evidence` returned by the model.
+        job: Job row the quote must come from.
+    Output:
+        Returns `True` when the quote is in the posting and names such a scope.
+    """
+
+    def _plain(value: object) -> str:
+        text = html.unescape(html.unescape(str(value or "")))
+        return re.sub(r"[\W_]+", " ", re.sub(r"<[^>]+>", " ", text)).strip().lower()
+
+    if not isinstance(quote, str) or not _WORLDWIDE_SCOPE.search(quote):
+        return False
+    needle = _plain(quote)
+    fields = ("location", "title", "description", "requirements")
+    return bool(needle) and any(needle in _plain(job.get(name)) for name in fields)
 
 
 def _trim_prompt_text(text: str, *, limit: int) -> str:

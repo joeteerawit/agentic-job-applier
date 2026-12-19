@@ -230,7 +230,7 @@ class ApplyMixin(_BaseMixin):
                 WHERE rr.status = 'SUCCESS'
                   -- NO_IMPROVEMENT ships the base resume, like BASE.
                   AND rr.verdict IN ('PASS', 'TAILORED', 'BASE', 'NO_IMPROVEMENT')
-                  AND jp.status != 'FILTERED'
+                  AND jp.status = 'QUALIFIED'
                   AND NOT EXISTS (
                       SELECT 1 FROM apply_runs ar
                       -- Per job: a second resume version is not a new application.
