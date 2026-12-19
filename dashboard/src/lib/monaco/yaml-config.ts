@@ -194,7 +194,7 @@ export function configureYamlSchemas(monaco: Monaco): void {
   configureMonacoYaml(monaco, {
     enableSchemaRequest: false,
     validate: true,
-    format: true,
+    format: { enable: true },
     completion: true,
     hover: true,
     schemas: [
