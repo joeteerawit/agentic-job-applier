@@ -1607,3 +1607,27 @@ async def test_claim_next_apply_job_skips_job_applied_with_other_resume() -> Non
             claimed = await db.claim_next_apply_job(max_retries=3)
 
     assert claimed is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("job_status", "claimable"), [("QUALIFIED", True), ("FILTERED", False)]
+)
+async def test_claim_next_apply_job_uses_base_resume_jobs_unless_filtered(
+    job_status: str, claimable: bool
+) -> None:
+    """NO_IMPROVEMENT jobs are applied to; jobs filtered later are not."""
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        async with DatabaseManager(str(Path(tmpdir) / "jobs.db")) as db:
+            await db.create_tables()
+            await db.migrate_review_schema()
+            await db.migrate_apply_schema()
+            await _seed_apply_candidate(db, review_run_id=101)
+            assert db.conn is not None
+            await db.conn.execute("UPDATE review_runs SET verdict = 'NO_IMPROVEMENT'")
+            await db.conn.execute("UPDATE job_postings SET status = ?", (job_status,))
+            await db.conn.commit()
+            claimed = await db.claim_next_apply_job(max_retries=3)
+
+    assert (claimed is not None) is claimable

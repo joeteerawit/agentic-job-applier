@@ -67,14 +67,14 @@ _SUBMIT_URL_WAIT_TIMEOUT_MS: int = 5_000
 # ``#application-form`` (hyphen); the legacy boards.greenhouse.io UI used
 # ``#application_form`` (underscore). Both are matched via a comma-joined
 # selector so the same code works regardless of which Greenhouse host the
-# job posting lives on. Ashby uses ``button[type=submit]`` with the
-# accessible name "Submit application".
+# job posting lives on. Ashby has no <form> element
+# or submit type, so its button is matched by its stable class.
 _SUBMIT_BUTTON_SELECTORS: dict[ATSPlatform, str] = {
     ATSPlatform.GREENHOUSE: (
         "#application-form button[type='submit'], "
         "#application_form button[type='submit']"
     ),
-    ATSPlatform.ASHBY: "form button[type='submit']",
+    ATSPlatform.ASHBY: "button.ashby-application-form-submit-button",
 }
 
 # Map ATS detector enum → SupportedAts literal expected by the finisher.
