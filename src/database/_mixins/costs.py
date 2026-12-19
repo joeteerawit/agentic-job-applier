@@ -103,6 +103,8 @@ class CostsMixin(_BaseMixin):
         for column_name, column_definition in _COST_EVENTS_NEW_COLUMNS:
             if column_name in existing_columns:
                 continue
+            # SQLite cannot bind identifiers; both values are module constants.
+            # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
             await conn.execute(
                 f"ALTER TABLE cost_events ADD COLUMN {column_name} {column_definition}"
             )

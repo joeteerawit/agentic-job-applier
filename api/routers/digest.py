@@ -305,32 +305,39 @@ async def update_preferences(
                 content={"status": "error", "message": "Invalid token."},
             )
 
-        updates: list[str] = []
-        params: list[object] = []
+        def as_json(value: list[str] | None) -> str | None:
+            """Serialize a list field, keeping an omitted one as NULL.
 
-        if payload.fields is not None:
-            updates.append("fields = ?")
-            params.append(json.dumps(payload.fields))
-        if payload.terms is not None:
-            updates.append("terms = ?")
-            params.append(json.dumps(payload.terms))
-        if payload.role_level is not None:
-            updates.append("role_level = ?")
-            params.append(payload.role_level)
-        if payload.location_preference is not None:
-            updates.append("location_preference = ?")
-            params.append(payload.location_preference)
-        if payload.excluded_companies is not None:
-            updates.append("excluded_companies = ?")
-            params.append(json.dumps(payload.excluded_companies))
+            Purpose:
+                Let COALESCE below leave omitted fields unchanged.
+            Args:
+                value: List sent by the subscriber, or None when omitted.
+            Output:
+                Returns the JSON text, or None when the field was omitted.
+            """
 
-        if updates:
-            params.append(row["id"])
-            await conn.execute(
-                f"UPDATE email_subscribers SET {', '.join(updates)} WHERE id = ?",
-                params,
-            )
-            await conn.commit()
+            return None if value is None else json.dumps(value)
+
+        await conn.execute(
+            """
+            UPDATE email_subscribers SET
+                fields = COALESCE(?, fields),
+                terms = COALESCE(?, terms),
+                role_level = COALESCE(?, role_level),
+                location_preference = COALESCE(?, location_preference),
+                excluded_companies = COALESCE(?, excluded_companies)
+            WHERE id = ?
+            """,
+            (
+                as_json(payload.fields),
+                as_json(payload.terms),
+                payload.role_level,
+                payload.location_preference,
+                as_json(payload.excluded_companies),
+                row["id"],
+            ),
+        )
+        await conn.commit()
 
     return JSONResponse(content={"status": "ok"})
 

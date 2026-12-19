@@ -145,6 +145,8 @@ class ApplyMixin(_BaseMixin):
         ):
             if column_name in existing_columns:
                 continue
+            # SQLite cannot bind identifiers; both values come from the literal above.
+            # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
             await conn.execute(
                 f"ALTER TABLE apply_handoffs ADD COLUMN {column_name} {column_definition}"
             )

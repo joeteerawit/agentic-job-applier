@@ -133,6 +133,8 @@ async def get_jobs(
         assert db.conn is not None
         conn = db.conn
 
+        # where_clause holds only fixed fragments; every value is bound.
+        # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         count_cursor = await conn.execute(
             f"""
             SELECT COUNT(*) AS total_count
@@ -145,6 +147,8 @@ async def get_jobs(
         assert count_row is not None  # SELECT COUNT(*) always returns a row
         total_items = int(count_row["total_count"] or 0)
 
+        # where_clause holds only fixed fragments; every value is bound.
+        # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         jobs_cursor = await conn.execute(
             f"""
             SELECT

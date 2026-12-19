@@ -229,11 +229,13 @@ class DatabaseManager(
         """Delete crawl_history and stale job_postings older than the given thresholds."""
         conn = self._require_conn()
         cur = await conn.execute(
-            f"DELETE FROM crawl_history WHERE started_at < datetime('now', '-{crawl_days} days')"
+            "DELETE FROM crawl_history WHERE started_at < datetime('now', ?)",
+            (f"-{crawl_days} days",),
         )
         crawl_deleted = cur.rowcount
         cur = await conn.execute(
-            f"DELETE FROM job_postings WHERE status = 'NEW' AND fetched_at < datetime('now', '-{job_days} days')"
+            "DELETE FROM job_postings WHERE status = 'NEW' AND fetched_at < datetime('now', ?)",
+            (f"-{job_days} days",),
         )
         jobs_deleted = cur.rowcount
         await conn.commit()

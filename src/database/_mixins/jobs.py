@@ -7,6 +7,7 @@ hash/id lookups, status changes, paged listings, and the atomic
 
 from __future__ import annotations
 
+import json
 import os
 from typing import Optional
 
@@ -141,37 +142,33 @@ class JobsMixin(_BaseMixin):
             raise ValueError("Provide exactly one of job_hash or job_id")
 
         conn = self._require_conn()
-        context_fields = """
-            id,
-            job_hash,
-            source,
-            source_url,
-            company,
-            title,
-            location,
-            is_remote,
-            job_type,
-            salary_min,
-            salary_max,
-            salary_currency,
-            salary_source,
-            description,
-            requirements,
-            posted_date,
-            status,
-            fetched_at,
-            updated_at
-        """
-        if has_hash:
-            cursor = await conn.execute(
-                f"SELECT {context_fields} FROM job_postings WHERE job_hash = ?",
-                (job_hash,),
-            )
-        else:
-            cursor = await conn.execute(
-                f"SELECT {context_fields} FROM job_postings WHERE id = ?",
-                (job_id,),
-            )
+        # An unset selector is bound as NULL, which matches no row.
+        cursor = await conn.execute(
+            """
+            SELECT
+                id,
+                job_hash,
+                source,
+                source_url,
+                company,
+                title,
+                location,
+                is_remote,
+                job_type,
+                salary_min,
+                salary_max,
+                salary_currency,
+                salary_source,
+                description,
+                requirements,
+                posted_date,
+                status,
+                fetched_at,
+                updated_at
+            FROM job_postings WHERE job_hash = ? OR id = ?
+            """,
+            (job_hash if has_hash else None, job_id),
+        )
 
         row = await cursor.fetchone()
         return dict(row) if row else None
@@ -181,7 +178,7 @@ class JobsMixin(_BaseMixin):
 
         Purpose:
             Support batch deduplication by replacing one-query-per-hash checks
-            with chunked `IN (...)` lookups against SQLite.
+            with a single `IN (...)` lookup against SQLite.
         Args:
             self: The database manager performing the batch lookup.
             job_hashes: Candidate hash values to check for persistence.
@@ -193,22 +190,13 @@ class JobsMixin(_BaseMixin):
             return set()
 
         conn = self._require_conn()
-        existing_hashes: set[str] = set()
-
-        # SQLite limits bound parameters, so large lists are chunked to keep
-        # the query valid while still avoiding N+1 duplicate lookups.
-        chunk_size = 900
-        for index in range(0, len(job_hashes), chunk_size):
-            chunk = job_hashes[index : index + chunk_size]
-            placeholders = ", ".join("?" for _ in chunk)
-            cursor = await conn.execute(
-                f"SELECT job_hash FROM job_postings WHERE job_hash IN ({placeholders})",
-                chunk,
-            )
-            rows = await cursor.fetchall()
-            existing_hashes.update(row[0] for row in rows)
-
-        return existing_hashes
+        # One JSON array parameter avoids SQLite's limit on bound parameters.
+        cursor = await conn.execute(
+            "SELECT job_hash FROM job_postings "
+            "WHERE job_hash IN (SELECT value FROM json_each(?))",
+            (json.dumps(job_hashes),),
+        )
+        return {row[0] for row in await cursor.fetchall()}
 
     async def update_job_description(
         self,
