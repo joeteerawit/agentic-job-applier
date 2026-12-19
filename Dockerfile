@@ -40,6 +40,7 @@ ARG TARGETARCH
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
+    libatomic1 \
     poppler-utils \
     tzdata \
     && rm -rf /var/lib/apt/lists/* /usr/bin/pebble
@@ -54,6 +55,10 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/python PATH="/app/.venv/bin:$PATH"
 RUN --mount=from=ghcr.io/astral-sh/uv:0.14.0,source=/uv,target=/usr/local/bin/uv \
     uv sync --locked --no-dev --no-cache \
     && rm -rf /opt/python/*/lib/python3.*/site-packages/pip*
+
+# Playwright's bundled Node needs libatomic1. Start it here so a missing
+# library fails the build, not the first application.
+RUN playwright --version
 
 # Tectonic install — single statically-linked binary per arch. The
 # tarball is COPYed rather than fetched at build time so the build does
