@@ -218,7 +218,8 @@ def _validate_field_id(field_id: str) -> str:
     allowed = set(
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
     )
-    if not set(stripped.removesuffix("[]")).issubset(allowed):
+    name = stripped.removesuffix("[]")
+    if not name or not set(name).issubset(allowed):
         raise ModelRetry(
             f"field_id {field_id!r} contains characters outside "
             "[A-Za-z0-9_-] plus a final []. Use the bare DOM id from the snapshot."
