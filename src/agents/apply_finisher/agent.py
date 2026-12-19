@@ -70,7 +70,7 @@ FINISHER_AGENT_RETRIES: int = 2
 # prompt + tool catalog prefix is reused across runs. Bump the suffix
 # when the prompt or tool catalog changes materially — a stale cache
 # prefix would otherwise be reused against an incompatible new prompt.
-FINISHER_PROMPT_CACHE_KEY: str = "apply_finisher_v5"
+FINISHER_PROMPT_CACHE_KEY: str = "apply_finisher_v6"
 
 
 def build_finisher_agent(ats: SupportedAts) -> Agent[FinisherDeps, FinisherResult]:

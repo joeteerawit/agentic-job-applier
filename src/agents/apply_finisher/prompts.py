@@ -197,7 +197,8 @@ _ASHBY_FRAGMENT: str = """\
 - Fieldsets re-mount with fresh refs after each click — always re-snapshot before using a ref inside a fieldset.
 - The first/last/email cluster lives under DOM ids starting with `_systemfield_`. Drive by visible label.
 - Submit button's accessible name is "Submit application" — never click it. End with `complete_apply`.
-- Ashby's combobox widgets are also React-Select. Use `fill_combobox(field_id, target_option, exact=...)` for each; the field ids differ (e.g. `_systemfield_phoneNumber`) but the widget structure is identical to Greenhouse.
+- Ashby comboboxes ("Start typing...", e.g. Location or Country) are NOT React-Select and have no DOM id. Never use `fill_combobox` or `verify_combobox_filled` on them: both always fail here. Instead `agent_browser(["fill", "@eN", "<value>"])`, wait for the list, then `pick_option("<option label>")`.
+- Verify them with a fresh snapshot: the combobox is filled when it is collapsed and shows the picked label as its value. This replaces every `verify_combobox_filled` rule above. Do not `defer` a combobox that shows the right label.
 </ashby_notes>
 """
 
