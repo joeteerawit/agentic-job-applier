@@ -58,8 +58,7 @@ from src.agents.apply_finisher.tools import FINISHER_TOOLS
 # function tools combined with reasoning_effort on /v1/chat/completions
 # with: "Function tools with reasoning_effort are not supported for
 # gpt-5.4-mini in /v1/chat/completions. Please use /v1/responses
-# instead." The bare ``openai:`` prefix still routes to Chat
-# Completions in pydantic-ai 1.x.
+# instead."
 FINISHER_MODEL_NAME: str = "openai-responses:gpt-6.1-sol"
 
 # Retries inside individual tool calls. ``ModelRetry`` raised from a
@@ -115,6 +114,8 @@ def build_finisher_agent(ats: SupportedAts) -> Agent[FinisherDeps, FinisherResul
         system_prompt=system_prompt,
         tools=list(FINISHER_TOOLS),
         retries=FINISHER_AGENT_RETRIES,
+        # Never touch the form again once complete_apply has reported it verified.
+        end_strategy="early",
         model_settings=settings,
     )
 

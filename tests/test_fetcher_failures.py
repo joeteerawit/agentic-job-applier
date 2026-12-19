@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from src.fetchers.errors import FetchError
@@ -47,3 +49,28 @@ async def test_jobspy_fetcher_raises_fetch_error_when_scrape_fails(
     with pytest.raises(FetchError):
         await fetcher.fetch_jobs()
 
+
+
+@pytest.mark.asyncio
+async def test_jobspy_fetcher_raises_fetch_error_when_board_is_blocked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify a blocked board is a failure, not an empty success.
+
+    Purpose:
+        JobSpy reports a blocked board in the result's attrs instead of
+        raising, and the crawl must still be counted as failed.
+    Args:
+        monkeypatch: Pytest fixture used to stub the scrape result.
+    Output:
+        Returns `None`; the test passes when `FetchError` is raised.
+    """
+
+    blocked = SimpleNamespace(
+        empty=True, attrs={"errors": {"indeed": "response status code 429"}}
+    )
+    fetcher = JobSpyFetcher(site_name="indeed", search_term="software engineer")
+    monkeypatch.setattr(fetcher, "_scrape_sync", lambda: blocked)
+
+    with pytest.raises(FetchError, match="429"):
+        await fetcher.fetch_jobs()

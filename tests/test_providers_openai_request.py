@@ -57,7 +57,7 @@ def test_token_limit_parameter_matches_provider(
         captured.update(kwargs)
         return SimpleNamespace(
             choices=[SimpleNamespace(message=SimpleNamespace(content="{}"))],
-            usage=SimpleNamespace(prompt_tokens=1_000_000, completion_tokens=0),
+            usage=SimpleNamespace(prompt_tokens=100_000, completion_tokens=0),
             model="gpt-6.1-terra-2026-01-01",
         )
 
@@ -76,5 +76,6 @@ def test_token_limit_parameter_matches_provider(
     assert captured[sent] == 77
     assert absent not in captured
     assert ("temperature" in captured) == (provider_type == ProviderType.OPENROUTER)
-    # A dated snapshot name in the response must still be priced.
-    assert response.cost.total_cost_usd == pytest.approx(1.00)
+    # A dated snapshot name in the response must still be priced. 100K tokens at
+    # $1/1M: prompts above 272K tokens are billed at a higher long-context rate.
+    assert response.cost.total_cost_usd == pytest.approx(0.10)

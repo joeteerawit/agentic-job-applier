@@ -4,67 +4,62 @@ version = "0.1.0"
 description = "Self-hosted, AI-driven job discovery and application pipeline with a React dashboard."
 readme = "README.md"
 license = { text = "MIT" }
-requires-python = ">=3.11"
+requires-python = ">=3.15"
 dependencies = [
-    "aiohttp==3.13.3",
+    "aiohttp==3.14.5",
     "aiosqlite==0.22.1",
-    "anthropic==0.104.1",
-    "apscheduler==3.11.2",
-    "authlib==1.6.9",
-    "cryptography==46.0.6",
-    "fastapi==0.123.10",
-    "google-adk==1.23.0",
-    "google-genai==1.60.0",
-    "curl-cffi==0.15.0",
-    "httpx==0.28.1",
-    "instructor==1.15.1",
-    "litellm==1.82.1",
-    "loguru==0.7.3",
-    "markdownify==1.2.2",
-    "openai==2.38.0",
-    "protobuf==6.33.5",
-    "playwright==1.60.0",
-    "pydantic==2.12.5",
-    "pydantic-ai-slim[openai]==1.102.0",
-    "genai-prices==0.0.61",
-    "rapidfuzz==3.13.0",
-    "pypdf==4.3.1",
-    "python-dotenv==1.2.1",
-    "python-jobspy==1.1.82",
-    "python-multipart==0.0.29",
-    "pyyaml==6.0.3",
-    "uvicorn==0.40.0",
+    "anthropic==2.23.0",
+    "apscheduler==3.11.3",
+    "authlib==1.9.12",
+    "cryptography==51.0.1",
+    "fastapi==0.168.3",
+    "google-adk==2.17.1",
+    "google-genai==3.12.0",
+    "curl-cffi==0.17.1",
+    "httpx==0.29.0",
+    "instructor==1.18.0",
+    "litellm==1.114.2",
+    "loguru==0.8.0",
+    "markdownify==1.2.4",
+    "openai==3.74.1",
+    "protobuf==7.37.1",
+    "playwright==1.66.1",
+    "pydantic==2.14.4",
+    "pydantic-ai-slim[openai]==2.82.0",
+    "genai-prices==0.4.0",
+    "rapidfuzz==4.0.1",
+    "pypdf==7.4.2",
+    "python-dotenv==1.2.4",
+    "python-jobspy==1.5.0",
+    "python-multipart==0.0.37",
+    "pyyaml==6.0.5",
+    "uvicorn==0.58.0",
     "texsoup==0.3.3",
 ]
 
 [dependency-groups]
 dev = [
-    "hypothesis==6.135.4",
+    "hypothesis==6.177.1",
     "mutmut==2.5.1",
-    "mypy==2.1.0",
-    "pip-audit==2.10.0",
-    "pytest==9.0.3",
-    "pytest-asyncio==1.3.0",
-    "types-pyyaml==6.0.12.20250915",
-]
-
-[tool.uv]
-override-dependencies = [
-    # python-jobspy currently pins markdownify<0.14; this override keeps the
-    # lockfile on a patched markdownify release while upstream catches up.
-    "markdownify>=0.14.1",
+    "mypy==2.5.0",
+    "pip-audit==2.10.1",
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "types-pyyaml==6.0.12.20261217",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.mutmut]
+# mutmut 3 rejects a top-level package named `src`, so it stays on 2.x.
 paths_to_mutate = "src/fetchers/linkedin_fetcher.py"
 tests_dir = "tests/"
 runner = "python -m pytest tests/test_linkedin_fetcher.py -x -q"
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.15"
 strict = true
 warn_unused_configs = true
 follow_imports = "silent"

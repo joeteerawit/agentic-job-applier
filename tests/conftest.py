@@ -7,7 +7,13 @@ Purpose:
 
 from __future__ import annotations
 
+import os
+
 import pytest
+
+# litellm downloads its price table on import unless told to use the bundled one,
+# which makes cost assertions depend on the network.
+os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "true"
 
 LIVE_E2E_MARKER = "live_agent_e2e"
 LIVE_E2E_FLAG = "--run-live-agent-e2e"

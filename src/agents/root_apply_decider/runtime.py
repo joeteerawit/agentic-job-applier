@@ -77,8 +77,7 @@ async def run_decider_for_job(
         decision cannot be recovered from the model response.
     """
 
-    # google-adk currently lacks strict type hints for this constructor.
-    session_service = InMemorySessionService()  # type: ignore[no-untyped-call]
+    session_service = InMemorySessionService()
     app_name = "job_apply_decider"
     user_id = "worker"
     session_id = str(uuid.uuid4())
@@ -120,8 +119,7 @@ async def run_decider_for_job(
             if hasattr(event, "is_final_response") and event.is_final_response():
                 final_response_text = event_text
     finally:
-        # google-adk currently lacks strict type hints for this method.
-        await runner.close()  # type: ignore[no-untyped-call]
+        await runner.close()
 
     raw_response = final_response_text or "".join(streamed_text_fragments).strip()
     if not raw_response:

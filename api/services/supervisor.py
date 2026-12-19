@@ -98,7 +98,7 @@ def _resolve_path(default_value: str, env_value: str | None) -> Path:
     """
 
     raw = env_value if env_value not in (None, "") else default_value
-    candidate = Path(raw)  # type: ignore[arg-type]
+    candidate = Path(raw)
     if not candidate.is_absolute():
         candidate = (resolve_repo_root() / candidate).resolve()
     return candidate

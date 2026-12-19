@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any, Literal, Optional
 
-from jobspy import scrape_jobs  # type: ignore[import-untyped]
+from jobspy import scrape_jobs
 from loguru import logger
 
 from src.fetchers.base_fetcher import BaseFetcher
@@ -171,6 +171,13 @@ class JobSpyFetcher(BaseFetcher):
         except Exception as e:
             raise FetchError(f"JobSpy scrape failed for {self.site_name}: {e}") from e
 
+        # A blocked board does not raise: JobSpy returns an empty frame and puts
+        # the reason in attrs. Without this the crawl is recorded as a success.
+        if jobs_df is not None and (errors := jobs_df.attrs.get("errors")):
+            if jobs_df.empty:
+                raise FetchError(f"JobSpy scrape failed for {self.site_name}: {errors}")
+            logger.warning(f"JobSpy returned partial results: {errors}")
+
         if jobs_df is None or jobs_df.empty:
             logger.warning(f"No jobs found on {self.site_name} for '{self.search_term}'")
             return []
@@ -207,6 +214,9 @@ class JobSpyFetcher(BaseFetcher):
             results_wanted=self.results_wanted,
             country_indeed=self.country,
             hours_old=72,
+            # Glassdoor search results carry no description, and the gate needs
+            # one. LinkedIn stays off: one request per job gets rate-limited.
+            fetch_description=self.site_name == "glassdoor",
         )
 
     def _parse_job(self, job_data: Mapping[str, object]) -> JobPosting:

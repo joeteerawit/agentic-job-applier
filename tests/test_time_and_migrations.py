@@ -5,6 +5,7 @@ from __future__ import annotations
 import tempfile
 from datetime import datetime
 from datetime import timedelta
+from datetime import timezone
 from pathlib import Path
 
 import pytest
@@ -38,10 +39,10 @@ async def test_status_failed_24h_filter_uses_sqlite_compatible_timestamps(
             await db.create_tables()
             assert db.conn is not None
 
-            recent = (datetime.utcnow() - timedelta(hours=2)).strftime(
+            recent = (datetime.now(timezone.utc) - timedelta(hours=2)).strftime(
                 "%Y-%m-%d %H:%M:%S"
             )
-            old = (datetime.utcnow() - timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S")
+            old = (datetime.now(timezone.utc) - timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S")
             await db.conn.execute(
                 """
                 INSERT INTO crawl_history
