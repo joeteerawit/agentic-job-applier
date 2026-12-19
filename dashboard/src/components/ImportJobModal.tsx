@@ -43,7 +43,7 @@ type ImportMode = "url" | "text";
 type SubmitState =
   | { status: "idle" }
   | { status: "loading" }
-  | { status: "success" }
+  | { status: "success"; duplicate: boolean }
   | { status: "error"; message: string };
 
 // ---------------------------------------------------------------------------
@@ -130,7 +130,7 @@ export function ImportJobModal({ open, onClose, onImported }: ImportJobModalProp
     setSubmitState({ status: "loading" });
 
     try {
-      await importJob(
+      const { duplicate } = await importJob(
         mode === "url"
           ? { mode: "url", url: url.trim() }
           : {
@@ -141,7 +141,7 @@ export function ImportJobModal({ open, onClose, onImported }: ImportJobModalProp
               description: description.trim(),
             },
       );
-      setSubmitState({ status: "success" });
+      setSubmitState({ status: "success", duplicate });
       onImported?.();
       autoCloseTimer.current = setTimeout(onClose, AUTO_CLOSE_MS);
     } catch (err: unknown) {
@@ -356,7 +356,9 @@ export function ImportJobModal({ open, onClose, onImported }: ImportJobModalProp
               lineHeight: 1.4,
             }}
           >
-            Job imported successfully.
+            {submitState.duplicate
+              ? "This job is already in your list."
+              : "Job imported successfully."}
           </div>
         )}
 
