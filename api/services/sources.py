@@ -30,6 +30,23 @@ SOURCE_LABEL_GITHUB_REPOS = "GITHUB_REPOS"
 SOURCE_LABEL_MANUAL_IMPORT = "MANUAL_IMPORT"
 SOURCE_LABEL_OTHER = "OTHER"
 
+# Job boards that store one fixed source string, which is the lowercase form
+# of the label shown in the dashboard.
+_BOARD_LABELS = frozenset(
+    {
+        "HIMALAYAS",
+        "REMOTIVE",
+        "WORKING_NOMADS",
+        "THEMUSE",
+        "STARTUP_JOBS",
+        "HN_HIRING",
+        "WEB3_CAREER",
+        "CRYPTOJOBSLIST",
+        "ELIXIRJOBS",
+        "ELIXIR_FORUM",
+    }
+)
+
 
 def _source_label(raw_source: str) -> str:
     """Map an internal source identifier to its compact frontend label.
@@ -41,7 +58,7 @@ def _source_label(raw_source: str) -> str:
     Args:
         raw_source: Source string persisted in `job_postings.source`.
     Output:
-        Returns one of the `SOURCE_LABEL_*` constants. Unknown sources
+        Returns one of the `SOURCE_LABEL_*` constants or `_BOARD_LABELS`. Unknown sources
         fall through to `SOURCE_LABEL_OTHER` so they remain visible in
         the UI rather than being silently bucketed.
     """
@@ -72,6 +89,8 @@ def _source_label(raw_source: str) -> str:
         return SOURCE_LABEL_GITHUB_REPOS
     if normalized.startswith("manual"):
         return SOURCE_LABEL_MANUAL_IMPORT
+    if raw_source.upper() in _BOARD_LABELS:
+        return raw_source.upper()
     return SOURCE_LABEL_OTHER
 
 
@@ -94,6 +113,7 @@ _LABEL_TO_FILTER: dict[str, tuple[str, list[object]]] = {
     SOURCE_LABEL_ADZUNA: ("LOWER(jp.source) LIKE ?", ["adzuna%"]),
     SOURCE_LABEL_GITHUB_REPOS: ("LOWER(jp.source) LIKE ?", ["github%"]),
     SOURCE_LABEL_MANUAL_IMPORT: ("LOWER(jp.source) LIKE ?", ["manual%"]),
+    **{label: ("LOWER(jp.source) = ?", [label.lower()]) for label in _BOARD_LABELS},
 }
 
 

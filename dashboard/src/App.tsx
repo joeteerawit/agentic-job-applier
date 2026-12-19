@@ -22,6 +22,7 @@ import { CostTrackingPage } from "@/pages/CostTrackingPage";
 import { JobsPage } from "@/pages/JobsPage";
 import { OnboardingPage } from "@/pages/OnboardingPage";
 import { SettingsPage } from "@/pages/SettingsPage";
+import { SourcesPage } from "@/pages/SourcesPage";
 import { TailoredResumesPage } from "@/pages/TailoredResumesPage";
 
 /**
@@ -47,6 +48,7 @@ export default function App(): JSX.Element {
         >
           <Route index element={<DashboardPage />} />
           <Route path="jobs" element={<JobsPage />} />
+          <Route path="sources" element={<SourcesPage />} />
           <Route path="tailored-resumes" element={<TailoredResumesPage />} />
           <Route path="human-review" element={<HumanReviewPage />} />
           <Route path="failures" element={<FailuresPage />} />

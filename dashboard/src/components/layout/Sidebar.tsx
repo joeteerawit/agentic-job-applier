@@ -55,6 +55,7 @@ interface NavItem {
 const NAV_ITEMS = [
   { to: "/", label: "Dashboard", icon: "dashboard", end: true },
   { to: "/jobs", label: "Jobs", icon: "work", end: false },
+  { to: "/sources", label: "Job Sources", icon: "travel_explore", end: false },
   { to: "/tailored-resumes", label: "Tailored Resumes", icon: "description", end: false },
   { to: "/human-review", label: "Human Review", icon: "visibility", end: false },
   { to: "/failures", label: "Failures", icon: "error", end: false },
@@ -66,7 +67,7 @@ const NAV_ITEMS = [
  * Fixed left-side navigation sidebar for the AutoApply dashboard.
  *
  * @remarks
- * Renders the AutoApply wordmark, six navigation links, and a read-only
+ * Renders the AutoApply wordmark, navigation links, and a read-only
  * monthly budget widget at the bottom. Active route highlighting is
  * handled automatically via React Router's {@link NavLink}.
  *

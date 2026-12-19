@@ -274,6 +274,9 @@ def test_source_label_covers_every_known_fetcher_family(
         ("ADZUNA", "linkedin_civil_engineering_intern", False),
         ("GITHUB_REPOS", "github_simplifyjobs_summer2026", True),
         ("MANUAL_IMPORT", "manual_import_user_42", True),
+        ("HIMALAYAS", "himalayas", True),
+        ("WEB3_CAREER", "web3_career", True),
+        ("HN_HIRING", "himalayas", False),
         ("JOBSPY", "linkedin_civil_engineering_intern", False),
     ],
 )
@@ -332,3 +335,70 @@ def test_jobs_api_extended_source_filters_round_trip(
         assert payload["items"][0]["job_hash"] == job_hash
     else:
         assert payload["total_items"] == 0
+
+
+def test_dashboard_stats_counts_jobs_per_source_label(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify dashboard stats merge raw sources and count each job once.
+
+    Purpose:
+        The Job Sources page shows found, screened and applied jobs per source.
+        A job applied to twice must still count as one applied job.
+    Args:
+        tmp_path: Pytest temporary directory fixture.
+        monkeypatch: Fixture used to redirect API database-path resolution.
+    Output:
+        Returns ``None``; assertion failure surfaces a wrong count.
+    """
+
+    database_path = tmp_path / "jobs.db"
+
+    async def _seed() -> None:
+        """Seed two Ashby boards, one Himalayas job and two submitted runs.
+
+        Purpose:
+            Cover label merging and repeated applications in one database.
+        Args:
+            None.
+        Output:
+            Returns ``None`` after the rows are committed.
+        """
+
+        async with DatabaseManager(str(database_path)) as db:
+            await db.create_tables()
+            await db.migrate_apply_schema()
+            assert db.conn is not None
+            for source in ("ashby_supabase", "ashby_railway", "himalayas"):
+                job = JobPosting(
+                    source=source,
+                    source_url=f"https://example.com/jobs/{source}",
+                    company=source,
+                    title="Engineer",
+                    description="seed row",
+                )
+                await db.insert_job(job.to_db_dict())
+                if source == "ashby_supabase":
+                    await db.conn.execute(
+                        "UPDATE job_postings SET status = 'QUALIFIED' WHERE job_hash = ?",
+                        (job.job_hash,),
+                    )
+                    await db.conn.executemany(
+                        "INSERT INTO apply_runs (job_hash, review_run_id, status, outcome)"
+                        " VALUES (?, ?, 'SUCCESS', 'SUBMITTED')",
+                        [(job.job_hash, 1), (job.job_hash, 2)],
+                    )
+            await db.conn.commit()
+
+    asyncio.run(_seed())
+    monkeypatch.setattr(api_main, "resolve_database_path", lambda: database_path)
+
+    response = TestClient(api_main.app).get("/api/dashboard/stats")
+
+    assert response.status_code == 200
+    rows = {
+        row["source"]: (row["count"], row["qualified"], row["applied"])
+        for row in response.json()["source_breakdown"]
+    }
+    assert rows == {"ASHBY": (2, 1, 1), "HIMALAYAS": (1, 0, 0)}
