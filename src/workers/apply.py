@@ -59,6 +59,8 @@ SQLITE_UTC_TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
 HUMAN_REVIEW_HANDOFF_OUTCOME = ApplyOutcome.NEEDS_REVIEW.value
 # Boards that ask for a login before showing the application form.
 LOGIN_WALLED_HOSTS = frozenset({"himalayas.app"})
+# Employers whose form disqualifies AI-written answers: the user applies alone.
+NO_AI_COMPANIES = frozenset({"canonical"})
 AUTO_SUBMIT_DISABLED_MESSAGE = (
     "Auto-submit is disabled in this release. "
     "Forms will be filled but not submitted."
@@ -688,9 +690,11 @@ async def _process_apply_row(
                 )
                 return 1
 
+    no_ai = str(claimed_row.get("company") or "").strip().lower() in NO_AI_COMPANIES
+
     # Run the browser automation
     try:
-        if login_walled:
+        if login_walled or no_ai:
             result = ApplyRunResult(
                 success=True,
                 outcome=ApplyOutcome.NEEDS_REVIEW,

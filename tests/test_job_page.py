@@ -170,6 +170,7 @@ def test_import_reads_link_and_reuses_discovered_job(
 @pytest.mark.parametrize(
     ("case", "opened", "run", "job_status"),
     [
+        ("no AI allowed", [], ("SUCCESS", "NEEDS_REVIEW"), "QUALIFIED"),
         ("match", [EMPLOYER_URL], ("SUCCESS", "SUBMITTED"), "QUALIFIED"),
         ("no match", [], ("SUCCESS", "NEEDS_REVIEW"), "QUALIFIED"),
         ("already tracked", [], ("FAILED", None), "FILTERED"),
@@ -262,6 +263,8 @@ def test_himalayas_job_is_applied_at_the_employer(
             return (run_row[0], run_row[1]), str(stored["status"]), int(handoffs[0])
 
     monkeypatch.setattr(apply_worker, "apply_to_job", fake_apply)
+    if case == "no AI allowed":
+        monkeypatch.setattr(apply_worker, "NO_AI_COMPANIES", frozenset({"acme"}))
     _use_board(
         monkeypatch,
         httpx.ConnectError("down")
@@ -273,4 +276,4 @@ def test_himalayas_job_is_applied_at_the_employer(
 
     assert visited == opened
     assert (run_result, status) == (run, job_status)
-    assert handoffs == (1 if case == "no match" else 0)
+    assert handoffs == (1 if case in {"no match", "no AI allowed"} else 0)
