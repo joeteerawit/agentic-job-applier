@@ -55,7 +55,7 @@ _GREENHOUSE_LABEL_SEMANTICS: tuple[tuple[str, str], ...] = (
     ("relocate", "I am willing to relocate"),
     ("enrolled", "Yes"),
     ("degree", "Bachelor's"),
-    ("start", "Need to return to school and available upon graduation"),
+    ("start", "apply_prefs.availability"),
     ("Python", "Yes"),
 )
 
@@ -235,3 +235,17 @@ def test_built_prompt_under_target_length() -> None:
     assert rendered.count("\n") < 200, (
         f"rendered prompt is {rendered.count(chr(10))} lines; bloat regression"
     )
+
+
+def test_prompt_has_no_hardcoded_candidate_answers() -> None:
+    """Personal answers must come from the profile, never from the prompt.
+
+    Purpose:
+        A fixed city, gender, or student status would put false statements
+        on another candidate's application.
+    """
+
+    rendered = build_system_prompt("greenhouse")
+    for personal_value in ("Gainesville", "Florida", "male", "return to school"):
+        assert personal_value not in rendered
+    assert "residence is NOT citizenship" in rendered

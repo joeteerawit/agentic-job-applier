@@ -75,7 +75,7 @@ The boundary is clean: `src/agents/` owns LLM and browser work, `src/database/` 
 | Subsystem | What it does | Key code |
 |---|---|---|
 | Discovery / fetchers | Crawl 14+ sources, normalize to `JobPosting`, dedup, pre-filter, insert | `main.py`, `src/fetchers/*.py`, `src/orchestrator/discovery.py` |
-| Gate (decider agent) | LLM-driven NEW → QUALIFIED \| FILTERED via `gpt-5-mini` | `scripts/process_new_jobs.py`, `src/agents/root_apply_decider/` |
+| Gate (decider agent) | LLM-driven NEW → QUALIFIED \| FILTERED via `gpt-6.1-terra` | `scripts/process_new_jobs.py`, `src/agents/root_apply_decider/` |
 | Tailor + review | Locator → tailor LLM → patcher → tectonic → reviewer → 3-way pick | `scripts/process_qualified_jobs.py`, `src/agents/resume_tailor/` |
 | Apply worker | Claim review row, CDP-drive Chrome, trigger Simplify, optionally invoke finisher, evaluate submit gate | `scripts/process_apply_jobs.py`, `src/agents/apply_worker/` |
 | Apply finisher | Pydantic-AI agent + 8 typed Playwright tools for Greenhouse/Ashby long-tail questions | `src/agents/apply_finisher/` |
@@ -118,7 +118,7 @@ Docker named volumes: `app-data` (everything under `/app/data`), `app-logs`, `te
 Single FastAPI process with five coupled planes:
 
 1. **Discovery plane** — fetchers crawl, normalize to `JobPosting`, dedup by SHA-256 `job_hash`, persist. No LLM spend; always runs.
-2. **Agent plane** — gate (`gpt-5-mini`), tailor + reviewer (`openai/gpt-5.4` + `openai/gpt-5-mini`), apply finisher (Pydantic-AI on `openai-responses:gpt-5.4`). Each stage gated by its own `automation.<stage>_mode` ∈ `{autonomous, opt_in, both}`.
+2. **Agent plane** — gate (`gpt-6.1-terra`), tailor + reviewer (`openai/gpt-5.4` + `openai/gpt-6.1-terra`), apply finisher (Pydantic-AI on `openai-responses:gpt-5.4`). Each stage gated by its own `automation.<stage>_mode` ∈ `{autonomous, opt_in, both}`.
 3. **Persistence plane** — `DatabaseManager` + 9 mixins. `BEGIN IMMEDIATE` transactions and random claim tokens keep claims race-safe.
 4. **HTTP/API plane** — ~60 endpoints. User-triggered tailor uses FastAPI `BackgroundTasks`; user-triggered apply uses detached `asyncio.create_task` so the browser flow fires immediately.
 5. **Browser plane** — Playwright connects over CDP to the user's host Chrome at `host.docker.internal:9222` (Docker) or `localhost:9222` (systemd). No in-container Chromium.
@@ -139,7 +139,7 @@ graph TB
   SUP --> WATCH[mode-watcher<br/>asyncio.Event + 30s poll]
 
   DISC -->|JobPosting| DB[(SQLite jobs.db)]
-  GATE -->|gpt-5-mini| OAI[OpenAI API]
+  GATE -->|gpt-6.1-terra| OAI[OpenAI API]
   GATE -->|writes| DB
   TAILOR -->|gpt-5.4| OAI
   TAILOR -->|tectonic| TEX[LaTeX→PDF]
@@ -291,7 +291,7 @@ sequenceDiagram
 
 #### Apply finisher (`src/agents/apply_finisher/`)
 
-- `agent.py` — `FINISHER_MODEL_NAME = "openai-responses:gpt-5.4"`, `openai_reasoning_effort="medium"`, `parallel_tool_calls=False`, `openai_previous_response_id="auto"`, `openai_prompt_cache_key="apply_finisher_v4"`.
+- `agent.py` — `FINISHER_MODEL_NAME = "openai-responses:gpt-6.1-sol"`, `openai_reasoning_effort="medium"`, `parallel_tool_calls=False`, `openai_previous_response_id="auto"`, `openai_prompt_cache_key="apply_finisher_v4"`.
 - `prompts.py` — BASE (universal contract) + Greenhouse fragment + Ashby fragment.
 - `tools.py` — 8 typed Playwright tools:
   1. `agent_browser` — generic CLI escape hatch
@@ -704,8 +704,8 @@ sequenceDiagram
       DB-->>WLoop: list[job_row]
       loop each job
         WLoop->>Gate: run_gate_with_provider(job)
-        Gate->>Prov: CompletionRequest(temp=0.1, max_tokens=1024)
-        Prov->>OAI: openai/gpt-5-mini chat completion
+        Gate->>Prov: CompletionRequest(max_tokens=4096)
+        Prov->>OAI: openai/gpt-6.1-terra chat completion
         OAI-->>Prov: CompletionResponse
         Prov-->>Gate: parsed
         Gate-->>WLoop: GateRunOutcome(result, response)

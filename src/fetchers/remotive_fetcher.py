@@ -161,6 +161,10 @@ class RemotiveFetcher(BaseFetcher):
 
         import re
 
+        # The salary filter compares annual pay, so leave other periods unset.
+        if re.search(r"hour|/\s*hr|month|week|day", salary_text, re.IGNORECASE):
+            return None, None
+
         # Match dollar amounts with optional commas and K suffix.
         amounts = re.findall(r"\$?([\d,]+)k?", salary_text, re.IGNORECASE)
         if len(amounts) < 1:

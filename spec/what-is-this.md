@@ -22,7 +22,7 @@ What it does:
 
 - Crawls 14+ sources (Greenhouse, Workday, Ashby, Lever, iCIMS, Taleo, JobSpy-backed Indeed/LinkedIn/Glassdoor, LinkedIn direct, Remotive, Himalayas, Working Nomads, The Muse, Adzuna, Startup Jobs, curated GitHub repos, generic career pages) on a 30-minute interval. No LLM spend in discovery.
 - Runs every posting through hard and soft filters before any LLM call (title patterns, location, salary, company blocklist, age, positive/negative keyword auto-routing). Most postings never reach the gate.
-- Calls an LLM gate (`gpt-5-mini`) on what's left, with the candidate's profile + preferences as context. Decision is APPLY or SKIP.
+- Calls an LLM gate (`gpt-6.1-terra`) on what's left, with the candidate's profile + preferences as context. Decision is APPLY or SKIP.
 - For QUALIFIED postings, runs a deterministic LaTeX-native tailor + review pipeline: byte-offset patches into the base `.tex`, tectonic compiles each variant, a reviewer LLM scores tailored vs base on keyword fit / specificity / factuality. Factuality is a veto axis.
 - For approved tailored resumes, drives the user's host Chrome over CDP to fill the application form. Simplify Copilot does the obvious fields; an apply-finisher agent with 8 typed Playwright tools handles the long tail (custom questions, comboboxes, async typeaheads).
 - Auto-submits only when a binary gate passes: every required field filled, no Tier-3 deferred questions, no Tier-2 drafts below the user's confidence threshold, `SAFE_MODE` not set. Anything else lands in a human-review queue with screenshots, DOM snapshots, the agent's drafted answers, and the deferred questions for the user to finish.

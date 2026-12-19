@@ -231,7 +231,8 @@ class ApplyMixin(_BaseMixin):
                   AND rr.verdict IN ('PASS', 'TAILORED', 'BASE')
                   AND NOT EXISTS (
                       SELECT 1 FROM apply_runs ar
-                      WHERE ar.review_run_id = rr.id
+                      -- Per job: a second resume version is not a new application.
+                      WHERE ar.job_hash = rr.job_hash
                         AND ar.status = 'SUCCESS'
                   )
                   AND NOT EXISTS (
@@ -266,6 +267,15 @@ class ApplyMixin(_BaseMixin):
                       ),
                       datetime('now', '-1 second')
                   ) <= datetime('now')
+                  -- Employers cap repeat applicants (e.g. 3 per 60 days).
+                  AND (
+                      SELECT COUNT(DISTINCT sent.job_hash)
+                      FROM apply_runs sent
+                      JOIN job_postings sent_jp ON sent_jp.job_hash = sent.job_hash
+                      WHERE sent.outcome = 'SUBMITTED'
+                        AND sent.completed_at > datetime('now', '-60 days')
+                        AND LOWER(TRIM(sent_jp.company)) = LOWER(TRIM(jp.company))
+                  ) < 3
                 ORDER BY COALESCE(rr.completed_at, rr.started_at) ASC, rr.id ASC
                 LIMIT 1
                 """,

@@ -130,7 +130,11 @@ _FIELD_SCAN_JS = """
         // Check if label contains an asterisk
         const label = getLabelText(el);
         if (label && label.includes('*')) return true;
-        return false;
+        // Ashby marks the question heading instead of yes/no and radio inputs.
+        const entry = el.closest('[class*="fieldEntry"]');
+        return !!(entry && entry.querySelector(
+            'label[class*="_required_"], legend[class*="_required_"]'
+        ));
     }
 
     function getUniqueSelector(el) {
@@ -168,6 +172,31 @@ _FIELD_SCAN_JS = """
         }
         // Skip invisible elements
         const style = window.getComputedStyle(el);
+        // Ashby yes/no questions are buttons backed by a hidden checkbox.
+        const entry = el.closest('[class*="fieldEntry"]');
+        const yesNo = entry && el.type === 'checkbox'
+            ? Array.from(entry.querySelectorAll('button[class*="yesno"]')) : [];
+        if (yesNo.length) {
+            const answered = el.checked || yesNo.some(b =>
+                /_active|_selected/.test(b.className) ||
+                b.getAttribute('aria-pressed') === 'true');
+            if (!answered) {
+                const heading = entry.querySelector('label, legend');
+                fields.push({
+                    field_id: el.id || null,
+                    label: heading ? heading.textContent.trim() : null,
+                    field_type: 'yes_no',
+                    is_required: isFieldRequired(el),
+                    current_value: '',
+                    validation_error: null,
+                    options: yesNo.map(b => b.textContent.trim()),
+                    selector: getUniqueSelector(el),
+                    parent_form_selector: getFormSelector(el),
+                    placeholder: null,
+                });
+            }
+            return;
+        }
         if (style.display === 'none' || style.visibility === 'hidden') {
             return;
         }
@@ -194,6 +223,12 @@ _FIELD_SCAN_JS = """
         const reactSelectValue = getReactSelectValue(el);
         if (reactSelectValue !== null) {
             value = reactSelectValue;
+        } else if (el.type === 'radio' && el.name) {
+            // One picked option answers the whole group.
+            const picked = document.querySelector(
+                'input[type="radio"][name="' + CSS.escape(el.name) + '"]:checked'
+            );
+            value = picked ? (picked.value || 'on') : '';
         } else if (el.type === 'checkbox' || el.type === 'radio') {
             value = el.checked ? (el.value || 'on') : '';
         } else {

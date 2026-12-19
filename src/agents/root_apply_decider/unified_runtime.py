@@ -77,7 +77,8 @@ async def run_gate_with_provider(
             CompletionMessage(role="user", content=payload_text),
         ],
         temperature=0.1,
-        max_tokens=1024,
+        # Reasoning tokens count against this cap, so leave headroom.
+        max_tokens=4096,
         response_format="json",
     )
 

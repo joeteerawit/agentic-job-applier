@@ -28,8 +28,8 @@ from src.providers.types import (
     TokenUsage,
 )
 
-DEFAULT_OPENAI_MODEL = "gpt-5-mini"
-DEFAULT_OPENROUTER_MODEL = "openai/gpt-5-mini"
+DEFAULT_OPENAI_MODEL = "gpt-6.1-terra"
+DEFAULT_OPENROUTER_MODEL = "openai/gpt-6.1-terra"
 
 OPENAI_CACHED_INPUT_DISCOUNT = 0.5  # OpenAI bills cached input at 50% rate.
 
@@ -122,9 +122,13 @@ class OpenAIProvider:
         create_kwargs: dict[str, object] = {
             "model": model,
             "messages": messages,
-            "temperature": request.temperature,
-            "max_tokens": request.max_tokens,
         }
+        if self._provider_type == ProviderType.OPENROUTER:
+            create_kwargs["temperature"] = request.temperature
+            create_kwargs["max_tokens"] = request.max_tokens
+        else:
+            # Current OpenAI models reject `max_tokens` and custom temperatures.
+            create_kwargs["max_completion_tokens"] = request.max_tokens
         if request.response_format == "json":
             create_kwargs["response_format"] = {"type": "json_object"}
 
@@ -160,7 +164,9 @@ class OpenAIProvider:
         content = choice.message.content or ""
         token_usage = _extract_token_usage(response.usage)
         resolved_model = response.model or model
-        cost = self.compute_cost(resolved_model, token_usage)
+        # Price the requested name: OpenAI answers with a dated snapshot name
+        # that has no registered price, which would record the call as $0.
+        cost = self.compute_cost(model, token_usage)
 
         logger.debug(
             "OpenAI completion: model={} tokens={}+{} cost=${:.6f} ({})",

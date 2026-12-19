@@ -504,22 +504,24 @@ class LoopSupervisor:
         )
 
     async def _gate_factory(self) -> None:
-        """Run the gate loop forever using the shared DB connection.
+        """Run the gate loop forever on its own DB connection.
 
         Purpose:
             Defer to the gate worker's `run_gate_loop` so the
             in-process supervisor and the standalone CLI exercise
-            exactly the same code path.
+            exactly the same code path. A connection holds one transaction,
+            so loops sharing one could roll back each other's writes.
         Args:
             None.
         Output:
             Returns `None` only on cancellation.
         """
 
-        await run_gate_loop(db=self._db)
+        async with DatabaseManager(self._db.db_path) as db:
+            await run_gate_loop(db=db)
 
     async def _tailor_factory(self) -> None:
-        """Run the tailor loop forever using the shared DB connection.
+        """Run the tailor loop forever on its own DB connection.
 
         Purpose:
             Wire the tailor worker entry point with the supervisor's
@@ -530,17 +532,18 @@ class LoopSupervisor:
             Returns `None` only on cancellation.
         """
 
-        await run_tailor_loop(
-            db=self._db,
-            output_base_dir=self._config.tailor_output_dir,
-            resume_tex_path=self._config.tailor_resume_tex_path,
-            candidate_profile_yaml_path=(
-                self._config.tailor_candidate_profile_yaml_path
-            ),
-        )
+        async with DatabaseManager(self._db.db_path) as db:
+            await run_tailor_loop(
+                db=db,
+                output_base_dir=self._config.tailor_output_dir,
+                resume_tex_path=self._config.tailor_resume_tex_path,
+                candidate_profile_yaml_path=(
+                    self._config.tailor_candidate_profile_yaml_path
+                ),
+            )
 
     async def _apply_factory(self) -> None:
-        """Run the apply loop forever using the shared DB connection.
+        """Run the apply loop forever on its own DB connection.
 
         Purpose:
             Wire the apply worker entry point with the resolved CDP URL
@@ -551,12 +554,13 @@ class LoopSupervisor:
             Returns `None` only on cancellation.
         """
 
-        await run_apply_loop(
-            db=self._db,
-            output_base_dir=self._config.apply_output_dir,
-            cdp_url=self._config.apply_cdp_url,
-            dry_run=safe_mode_from_env(),
-        )
+        async with DatabaseManager(self._db.db_path) as db:
+            await run_apply_loop(
+                db=db,
+                output_base_dir=self._config.apply_output_dir,
+                cdp_url=self._config.apply_cdp_url,
+                dry_run=safe_mode_from_env(),
+            )
 
 
 _active_supervisor: LoopSupervisor | None = None

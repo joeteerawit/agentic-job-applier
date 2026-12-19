@@ -15,6 +15,7 @@ from src.orchestrator.crawl_runners.icims import fetch_icims_jobs
 from src.orchestrator.crawl_runners.jobspy import fetch_jobspy_jobs
 from src.orchestrator.crawl_runners.lever import fetch_lever_jobs
 from src.orchestrator.crawl_runners.linkedin import fetch_linkedin_jobs
+from src.orchestrator.crawl_runners.remote_boards import fetch_remote_board_jobs
 from src.orchestrator.crawl_runners.taleo import fetch_taleo_jobs
 from src.orchestrator.crawl_runners.workday import fetch_workday_jobs
 
@@ -28,6 +29,7 @@ __all__ = [
     "fetch_jobspy_jobs",
     "fetch_lever_jobs",
     "fetch_linkedin_jobs",
+    "fetch_remote_board_jobs",
     "fetch_taleo_jobs",
     "fetch_workday_jobs",
 ]

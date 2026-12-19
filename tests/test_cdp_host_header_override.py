@@ -23,6 +23,7 @@ import pytest
 
 from src.agents.apply_worker.browser import (
     _cdp_localhost_host_header,
+    _resolve_cdp_host_to_ip,
     check_chrome_reachable,
 )
 
@@ -186,3 +187,21 @@ async def test_check_chrome_reachable_returns_false_when_server_rejects() -> Non
     port = _free_port()  # nothing listening
     reachable = await check_chrome_reachable(f"http://127.0.0.1:{port}")
     assert reachable is False
+
+
+@pytest.mark.asyncio
+async def test_cdp_hostname_is_resolved_to_ip(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Container hostnames become IPs so Chrome echoes a reachable WS URL."""
+
+    def _fake_getaddrinfo(*_args: object, **_kwargs: object) -> object:
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.0.2.5", 9223))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", _fake_getaddrinfo)
+
+    resolved = await _resolve_cdp_host_to_ip("http://host.docker.internal:9223")
+    assert resolved == "http://192.0.2.5:9223"
+    assert _cdp_localhost_host_header(resolved) == {}
+    local = "http://localhost:9223"
+    assert await _resolve_cdp_host_to_ip(local) == local

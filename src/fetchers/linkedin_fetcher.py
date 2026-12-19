@@ -389,6 +389,8 @@ class LinkedInFetcher(BaseFetcher):
             company=company,
             title=title,
             location=location,
+            # Cards omit the work type, but a remote search only returns remote jobs.
+            is_remote=True if (self.work_type or "").lower() == "remote" else None,
             posted_date=posted_date,
             description=f"LinkedIn job posting: {title} at {company}",
             raw_data={"job_id": job_id, "card_html_length": len(card_html)},

@@ -1545,3 +1545,65 @@ def test_load_bool_env_helper_is_removed() -> None:
 
     assert not hasattr(process_apply_jobs, "_load_bool_env")
     assert not hasattr(process_apply_jobs, "DEFAULT_APPLY_DRY_RUN")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("sent", "age_days", "claimable"), [(2, 1, True), (3, 1, False), (3, 61, True)]
+)
+async def test_claim_next_apply_job_caps_applications_per_company(
+    sent: int, age_days: int, claimable: bool
+) -> None:
+    """A company with three submissions in 60 days is skipped."""
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        async with DatabaseManager(str(Path(tmpdir) / "jobs.db")) as db:
+            await db.create_tables()
+            await db.migrate_review_schema()
+            await db.migrate_apply_schema()
+            for run_id in range(101, 102 + sent):
+                await _seed_apply_candidate(db, review_run_id=run_id)
+            assert db.conn is not None
+            await db.conn.execute("UPDATE job_postings SET company = 'Acme'")
+            await db.conn.execute(
+                """
+                INSERT INTO apply_runs
+                    (job_hash, review_run_id, status, outcome, completed_at)
+                SELECT job_hash, id, 'SUCCESS', 'SUBMITTED', datetime('now', ?)
+                FROM review_runs WHERE id > 101
+                """,
+                (f"-{age_days} days",),
+            )
+            await db.conn.commit()
+            claimed = await db.claim_next_apply_job(max_retries=3)
+
+    assert (claimed is not None) is claimable
+
+
+@pytest.mark.asyncio
+async def test_claim_next_apply_job_skips_job_applied_with_other_resume() -> None:
+    """A second review run of an already processed job is not claimed."""
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        async with DatabaseManager(str(Path(tmpdir) / "jobs.db")) as db:
+            await db.create_tables()
+            await db.migrate_review_schema()
+            await db.migrate_apply_schema()
+            for run_id in (101, 102):
+                await _seed_apply_candidate(db, review_run_id=run_id)
+            assert db.conn is not None
+            await db.conn.execute(
+                "UPDATE review_runs SET job_hash = "
+                "(SELECT job_hash FROM review_runs WHERE id = 102) WHERE id = 101"
+            )
+            await db.conn.execute(
+                """
+                INSERT INTO apply_runs (job_hash, review_run_id, status, outcome)
+                SELECT job_hash, id, 'SUCCESS', 'SUBMITTED'
+                FROM review_runs WHERE id = 102
+                """
+            )
+            await db.conn.commit()
+            claimed = await db.claim_next_apply_job(max_retries=3)
+
+    assert claimed is None

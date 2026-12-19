@@ -5,7 +5,7 @@
 Agentic Job Applier is organized as a single FastAPI process with five coupled planes:
 
 1. **Discovery plane** — `main.run_discovery_loop` + fetcher families crawl 14+ sources on a 30-minute interval, normalize via `JobPosting`, deduplicate by SHA-256 `job_hash`, and persist new rows. No LLM spend; always runs (`main.py:58-86`, `src/orchestrator/discovery.py:100-287`).
-2. **Agent plane** — Gate (`gpt-5-mini`), tailor + reviewer (`openai/gpt-5.4` + `openai/gpt-5-mini`), and apply-finisher (Pydantic-AI on `openai-responses:gpt-5.4`) execute LLM work. Each stage is gated by its own per-stage automation mode (`autonomous|opt_in|both`).
+2. **Agent plane** — Gate (`gpt-6.1-terra`), tailor + reviewer (`openai/gpt-5.4` + `openai/gpt-6.1-terra`), and apply-finisher (Pydantic-AI on `openai-responses:gpt-5.4`) execute LLM work. Each stage is gated by its own per-stage automation mode (`autonomous|opt_in|both`).
 3. **Persistence plane** — `DatabaseManager` (aiosqlite + 9 mixins) owns every table; atomic claim-and-lease via `BEGIN IMMEDIATE` transactions and random claim tokens keeps the pipeline race-safe (`src/database/db_manager.py:73-244`, `src/database/_mixins/*.py`).
 4. **HTTP/API plane** — ~60 endpoints across 16 routers serve the React dashboard and user-triggered tailor/apply. Background work runs via FastAPI `BackgroundTasks` (tailor) or detached `asyncio.create_task` (apply, so the browser flow starts immediately instead of waiting for the autonomous poll cycle) (`api/main.py:62-148`, `api/routers/apply_runs.py:48-115`).
 5. **Browser plane** — Apply worker connects Playwright over CDP to the user's **host Chrome** at `host.docker.internal:9222` (Docker) or `localhost:9222` (systemd). No in-container Chromium. Host header is forced to `localhost:<port>` to defeat Chrome 148+'s host check (`src/agents/apply_worker/browser.py:158-199,385-410`).
@@ -28,7 +28,7 @@ graph TB
   SUP --> WATCH[mode-watcher<br/>asyncio.Event + 30s poll]
 
   DISC -->|JobPosting| DB[(SQLite jobs.db)]
-  GATE -->|gpt-5-mini| OAI[OpenAI API]
+  GATE -->|gpt-6.1-terra| OAI[OpenAI API]
   GATE -->|writes| DB
   TAILOR -->|gpt-5.4| OAI
   TAILOR -->|tectonic| TEX[LaTeX→PDF]

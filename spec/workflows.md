@@ -71,8 +71,8 @@ sequenceDiagram
       loop each job
         WLoop->>Gate: run_gate_with_provider(job)
         Gate->>Gate: build_gate_payload<br/>(candidate context cached via lru_cache,<br/>job text wrapped in untrusted_data tags)
-        Gate->>Prov: CompletionRequest(temp=0.1, max_tokens=1024)
-        Prov->>OAI: openai/gpt-5-mini chat completion
+        Gate->>Prov: CompletionRequest(max_tokens=4096)
+        Prov->>OAI: openai/gpt-6.1-terra chat completion
         OAI-->>Prov: CompletionResponse(content, usage, cost)
         Prov-->>Gate: parsed
         Gate-->>WLoop: GateRunOutcome(result, response)
@@ -246,7 +246,7 @@ flowchart TD
 
   SUBMIT -->|URL changed| OUT_S[outcome = SUBMITTED]
   SUBMIT -->|timeout + toasts| OUT_NR2[outcome = NEEDS_REVIEW<br/>submit_errors = toast_texts]
-  SUBMIT -->|timeout no toasts| OUT_F[outcome = FAILED_OTHER<br/>retry path]
+  SUBMIT -->|timeout no toasts| OUT_F[outcome = NEEDS_REVIEW<br/>submit_unconfirmed, no retry]
 
   OUT_NR --> PERSIST[record_apply_success]
   OUT_NR2 --> PERSIST

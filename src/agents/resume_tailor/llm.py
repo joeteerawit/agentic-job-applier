@@ -12,7 +12,7 @@ Provider selection is driven by env vars so the rest of the pipeline
 does not need to know whether OpenAI, Anthropic, or another backend is
 in use. Defaults: tailor/trim run on `openai/gpt-5.4` because smaller
 models tend to compress bullets and strip `\textbf{}` macros even with
-explicit rules in the prompt; the reviewer stays on `openai/gpt-5-mini`
+explicit rules in the prompt; the reviewer stays on `openai/gpt-6.1-terra`
 since rubric scoring tolerates the smaller model and the budget impact
 is per-call, per-job.
 """
@@ -36,7 +36,7 @@ from .pipeline_schemas import ReviewerOutput, TailorOutput
 from .prompts import REVIEWER_INSTRUCTION, TAILOR_INSTRUCTION, TRIM_INSTRUCTION
 
 DEFAULT_TAILOR_MODEL = "openai/gpt-5.4"
-DEFAULT_REVIEWER_MODEL = "openai/gpt-5-mini"
+DEFAULT_REVIEWER_MODEL = "openai/gpt-6.1-terra"
 
 TAILOR_MODEL_ENV_VAR = "RESUME_TAILOR_MODEL"
 REVIEWER_MODEL_ENV_VAR = "RESUME_REVIEWER_MODEL"

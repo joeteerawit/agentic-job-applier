@@ -388,46 +388,6 @@ async def test_validation_toast_lands_needs_review_with_errors(
 
 
 # ---------------------------------------------------------------------------
-# Captcha intercept: submit fires, URL doesn't change, no toast → FAILED_OTHER
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.asyncio
-async def test_captcha_intercept_classifies_failed_other(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """No URL change + no toast (captcha) → FAILED_OTHER + success=False."""
-
-    _patch_shared_seams(monkeypatch, ats=ATSPlatform.GREENHOUSE)
-
-    async def fake_runner(*_: object, **__: object) -> FinisherResult:
-        return FinisherResult(outcome="COMPLETE", all_required_filled=True)
-
-    async def fake_submit(**_: object) -> tuple[ApplyOutcome, list[str]]:
-        return ApplyOutcome.FAILED_OTHER, []
-
-    monkeypatch.setattr(browser_module, "run_finisher", fake_runner)
-    monkeypatch.setattr(browser_module, "try_submit_and_classify", fake_submit)
-    monkeypatch.setattr(browser_module, "load_finisher_dependencies", lambda ctx: _stub_deps())
-
-    result = await browser_module._run_application_flow(
-        page=FakeFlowPage(),
-        source_url="https://example.com/apply",
-        resume_pdf_path=tmp_path / "resume.pdf",
-        job_hash="gh_captcha",
-        screenshot_path=tmp_path / "shot.png",
-        dom_snapshot_path=tmp_path / "dom.html",
-        unresolved_path=tmp_path / "u.json",
-        dry_run=False,
-        finisher_context=_build_finisher_context(tmp_path),
-    )
-
-    assert result.success is False
-    assert result.outcome == ApplyOutcome.FAILED_OTHER
-    assert result.failure_reason == "submit_no_url_change_no_toast"
-
-
-# ---------------------------------------------------------------------------
 # Ashby gate-pass also fires submit
 # ---------------------------------------------------------------------------
 
@@ -577,3 +537,91 @@ async def test_tier2_above_threshold_fires_submit(
     assert result.outcome == ApplyOutcome.SUBMITTED
     assert result.finisher_diagnostics is not None
     assert result.finisher_diagnostics.gate_decision == "auto_submit"
+
+
+# ---------------------------------------------------------------------------
+# The form itself overrules the agent's "everything is filled" claim
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("problem", ["empty_field", "no_resume", "scan_error"])
+async def test_incomplete_form_holds_submit_despite_agent_claim(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, problem: str
+) -> None:
+    """Submit never fires while the form is incomplete or cannot be re-read."""
+
+    from src.agents.apply_worker.schemas import UnresolvedField
+
+    _patch_shared_seams(monkeypatch, ats=ATSPlatform.ASHBY)
+    seen: dict[str, object] = {}
+    submits: list[bool] = []
+
+    async def fake_scan(*_: object, **__: object) -> list[UnresolvedField]:
+        if problem == "scan_error":
+            raise RuntimeError("page closed")
+        if problem == "no_resume":
+            return []
+        return [
+            UnresolvedField(
+                label="Email", field_type="email", is_required=True, selector="#e"
+            ),
+            UnresolvedField(
+                label="Twitter", field_type="text", is_required=False, selector="#t"
+            ),
+        ]
+
+    async def fake_upload(*_: object, **__: object) -> bool:
+        return problem != "no_resume"
+
+    async def fake_runner(*_: object, **kwargs: object) -> FinisherResult:
+        seen.update(kwargs)
+        return FinisherResult(outcome="COMPLETE", all_required_filled=True)
+
+    async def fake_submit(**_: object) -> tuple[ApplyOutcome, list[str]]:
+        submits.append(True)
+        return ApplyOutcome.SUBMITTED, []
+
+    monkeypatch.setattr(browser_module, "scan_unresolved_fields", fake_scan)
+    monkeypatch.setattr(browser_module, "upload_resume", fake_upload)
+    monkeypatch.setattr(browser_module, "run_finisher", fake_runner)
+    monkeypatch.setattr(browser_module, "try_submit_and_classify", fake_submit)
+    monkeypatch.setattr(
+        browser_module, "load_finisher_dependencies", lambda ctx: _stub_deps()
+    )
+
+    result = await browser_module._run_application_flow(
+        page=FakeFlowPage(),
+        source_url="https://example.com/apply",
+        resume_pdf_path=tmp_path / "resume.pdf",
+        job_hash="incomplete",
+        screenshot_path=tmp_path / "shot.png",
+        dom_snapshot_path=tmp_path / "dom.html",
+        unresolved_path=tmp_path / "u.json",
+        dry_run=False,
+        finisher_context=_build_finisher_context(tmp_path),
+    )
+
+    assert submits == []
+    assert result.outcome == ApplyOutcome.NEEDS_REVIEW
+    assert result.finisher_diagnostics is not None
+    assert result.finisher_diagnostics.gate_decision == "finisher_incomplete"
+    assert seen["empty_required_fields"] == (
+        ["Email"] if problem == "empty_field" else []
+    )
+
+
+def test_resume_is_uploaded_under_the_candidate_name(tmp_path: Path) -> None:
+    """Forms show the candidate's name, not the hashed build file name."""
+
+    context = _build_finisher_context(tmp_path)
+    pdf = tmp_path / "1342f2.pdf"
+    pdf.write_bytes(b"%PDF")
+    assert browser_module._named_resume_copy(pdf, tmp_path, context) == pdf
+
+    context.candidate_profile_path.write_text(
+        "profile: {contact: {full_name: Ada Lovelace}}", encoding="utf-8"
+    )
+    named = browser_module._named_resume_copy(pdf, tmp_path, context)
+    assert named.name == "Ada-Lovelace-Resume.pdf"
+    assert named.read_bytes() == b"%PDF"

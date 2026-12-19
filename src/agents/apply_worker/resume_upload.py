@@ -17,6 +17,10 @@ from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 # Selectors tried in priority order when looking for a file upload input.
 _FILE_INPUT_SELECTORS: list[str] = [
+    # Ashby puts an optional "autofill from resume" input before the real field.
+    'input[type="file"][id*="resume" i]',
+    'input[type="file"][name*="resume" i]',
+    'input[type="file"][required]',
     'input[type="file"]',
     'input[accept*="pdf"]',
     'input[accept*=".pdf"]',

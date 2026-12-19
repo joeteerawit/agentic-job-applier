@@ -147,7 +147,7 @@ Tailor + review worker (single pipeline).
 | `--once` | (default) | One claim + run then exit |
 | `--loop` | | Continuous polling |
 
-Env knobs: `TAILOR_POLL_INTERVAL_SECONDS` (30), `TAILOR_MAX_RETRIES` (2), `TAILOR_CLAIM_LEASE_SECONDS` (7200), `TAILOR_OUTPUT_DIR` (`data/tailored_resumes`), `RESUME_TAILOR_MODEL` (`openai/gpt-5.4`), `RESUME_REVIEWER_MODEL` (`openai/gpt-5-mini`), `TAILOR_RESUME_TEX_PATH`, `RESUME_COMPILER` (`tectonic` | `latexmk`), `TECTONIC_TIMEOUT_SECONDS` (240).
+Env knobs: `TAILOR_POLL_INTERVAL_SECONDS` (30), `TAILOR_MAX_RETRIES` (2), `TAILOR_CLAIM_LEASE_SECONDS` (7200), `TAILOR_OUTPUT_DIR` (`data/tailored_resumes`), `RESUME_TAILOR_MODEL` (`openai/gpt-5.4`), `RESUME_REVIEWER_MODEL` (`openai/gpt-6.1-terra`), `TAILOR_RESUME_TEX_PATH`, `RESUME_COMPILER` (`tectonic` | `latexmk`), `TECTONIC_TIMEOUT_SECONDS` (240).
 
 ### `python -m scripts.process_apply_jobs`
 
@@ -381,7 +381,7 @@ Loaded by `dotenv.load_dotenv` at startup of every process (worker scripts and A
 | `TAILOR_OUTPUT_DIR` | `data/tailored_resumes` | tailor | |
 | `TAILOR_RESUME_TEX_PATH` | `config/resume.tex` | tailor | |
 | `RESUME_TAILOR_MODEL` | `openai/gpt-5.4` | tailor | Prose-tuned model required |
-| `RESUME_REVIEWER_MODEL` | `openai/gpt-5-mini` | reviewer | |
+| `RESUME_REVIEWER_MODEL` | `openai/gpt-6.1-terra` | reviewer | |
 | `RESUME_COMPILER` | `tectonic` | tailor | `latexmk` falls back to legacy path |
 | `TECTONIC_TIMEOUT_SECONDS` | `240` | tailor | Cold CTAN cache compiles can run long |
 | `APPLY_POLL_INTERVAL_SECONDS` | `60` | apply | |

@@ -495,7 +495,6 @@ job_boards:
     enabled: true
     locations:
       - "Remote"
-      - "United States"
     results_wanted: 25
     priority: 2
 
@@ -529,43 +528,22 @@ github_repos:
     branch: dev
     json_path: .github/scripts/listings.json
     enabled: true
-    max_days_old: 45
-    categories:
-      - "Software"
-      - "AI/ML/Data"
-      - "Hardware"
-      - "Product"
-      - "Quant"
-  - owner: SimplifyJobs
-    repo: New-Grad-Positions
-    branch: dev
-    json_path: .github/scripts/listings.json
-    enabled: true
-    max_days_old: 45
-    categories:
-      - "Software"
-      - "AI/ML/Data"
-      - "Hardware"
-      - "Product"
-      - "Quant"
-  - owner: vanshb03
-    repo: Summer2027-Internships
-    branch: dev
-    json_path: .github/scripts/listings.json
-    enabled: true
-    max_days_old: 45
-    categories:
-      - "Software"
-      - "AI/ML/Data"
-      - "Hardware"
-      - "Product"
-      - "Quant"
+
+
+# ── Remote-only boards: Remotive, Himalayas, Working Nomads ─────────
+remote_boards:
+  enabled: true
+  interval_hours: 6   # Remotive allows at most 4 requests per day.
+  country: "TH"       # Himalayas: only jobs open to this country ("" = any).
 
 
 # ── Direct LinkedIn scraping ────────────────────────────────────────
 linkedin:
   enabled: true
   searches: []
+  # Used with the profile's search terms when they replace `searches`.
+  default_location: "Worldwide"
+  default_work_type: "remote"
   time_range_seconds: 604800
   max_pages: 2
   fetch_descriptions: false

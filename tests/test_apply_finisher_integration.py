@@ -280,8 +280,8 @@ def test_try_submit_classifies_unchanged_url_with_toast_as_needs_review() -> Non
     assert "Required field missing: email" in errors
 
 
-def test_try_submit_classifies_silent_failure_as_failed_other() -> None:
-    """No URL change and no toast → FAILED_OTHER for the retry path."""
+def test_try_submit_never_retries_unconfirmed_submit() -> None:
+    """No confirmation → NEEDS_REVIEW, so a sent form is not sent twice."""
 
     page = FakeFinisherPage(url="https://example.com/apply", wait_for_url_should_raise=True)
 
@@ -289,12 +289,12 @@ def test_try_submit_classifies_silent_failure_as_failed_other() -> None:
         try_submit_and_classify(page=page, ats_platform=ATSPlatform.GREENHOUSE)  # type: ignore[arg-type]
     )
 
-    assert outcome == ApplyOutcome.FAILED_OTHER
-    assert errors == []
+    assert outcome == ApplyOutcome.NEEDS_REVIEW
+    assert "submit_unconfirmed" in errors[0]
 
 
-def test_try_submit_handles_click_failure_with_failed_other() -> None:
-    """A submit click that itself raises lands FAILED_OTHER with the message."""
+def test_try_submit_click_failure_needs_review() -> None:
+    """A submit click that itself raises lands NEEDS_REVIEW with the message."""
 
     page = FakeFinisherPage(url="https://example.com/apply")
     real_locator = page.locator
@@ -313,7 +313,7 @@ def test_try_submit_handles_click_failure_with_failed_other() -> None:
         try_submit_and_classify(page=page, ats_platform=ATSPlatform.GREENHOUSE)  # type: ignore[arg-type]
     )
 
-    assert outcome == ApplyOutcome.FAILED_OTHER
+    assert outcome == ApplyOutcome.NEEDS_REVIEW
     assert errors and "submit_click_failed" in errors[0]
 
 
@@ -368,3 +368,28 @@ def test_synthesize_diagnostics_forwards_submit_errors_and_gate_label() -> None:
     assert diag.submit_errors == ["email required"]
     assert diag.gate_decision == "auto_submit"
     assert diag.finisher_outcome == "COMPLETE"
+
+
+def test_try_submit_accepts_ashby_same_page_success() -> None:
+    """Ashby's in-page success message counts as SUBMITTED."""
+
+    page = FakeFinisherPage(url="https://example.com/apply", wait_for_url_should_raise=True)
+    real_locator = page.locator
+
+    def success_locator(selector: str) -> Any:
+        loc = real_locator(selector)
+        if "success-container" in selector:
+
+            async def shown(**_: object) -> None:
+                return None
+
+            loc.wait_for = shown  # type: ignore[attr-defined]
+        return loc
+
+    page.locator = success_locator  # type: ignore[method-assign]
+
+    outcome, errors = asyncio.run(
+        try_submit_and_classify(page=page, ats_platform=ATSPlatform.ASHBY)  # type: ignore[arg-type]
+    )
+
+    assert (outcome, errors) == (ApplyOutcome.SUBMITTED, [])

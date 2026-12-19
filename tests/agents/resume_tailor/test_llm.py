@@ -199,10 +199,10 @@ def test_get_tailor_model_name_default_is_pinned_to_gpt_5_4(
     assert result == "openai/gpt-5.4"
 
 
-def test_get_reviewer_model_name_default_is_pinned_to_gpt_5_mini(
+def test_get_reviewer_model_name_default_is_pinned_to_gpt_6_1_terra(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Pin the literal default reviewer model to `openai/gpt-5-mini`.
+    """Pin the literal default reviewer model to `openai/gpt-6.1-terra`.
 
     Purpose:
         The tailor and reviewer share the same prose-tuned model; this
@@ -213,7 +213,7 @@ def test_get_reviewer_model_name_default_is_pinned_to_gpt_5_mini(
 
     result = llm.get_reviewer_model_name()
 
-    assert result == "openai/gpt-5-mini"
+    assert result == "openai/gpt-6.1-terra"
 
 
 def test_get_tailor_model_name_honors_env_override(

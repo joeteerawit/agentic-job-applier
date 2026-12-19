@@ -23,6 +23,7 @@ from src.orchestrator.crawl_runners.icims import fetch_icims_jobs
 from src.orchestrator.crawl_runners.jobspy import fetch_jobspy_jobs
 from src.orchestrator.crawl_runners.lever import fetch_lever_jobs
 from src.orchestrator.crawl_runners.linkedin import fetch_linkedin_jobs
+from src.orchestrator.crawl_runners.remote_boards import fetch_remote_board_jobs
 from src.orchestrator.crawl_runners.taleo import fetch_taleo_jobs
 from src.orchestrator.crawl_runners.workday import fetch_workday_jobs
 from src.utils.deduplicator import Deduplicator
@@ -211,6 +212,19 @@ def build_family_tasks(
         linkedin_fn = _resolve_fetch_fn("fetch_linkedin_jobs", fetch_linkedin_jobs)
         family_tasks.append(("linkedin", linkedin_fn(
             linkedin_config, db, deduplicator,
+            default_search_terms=default_search_terms,
+            title_include_patterns=title_include_patterns,
+            job_filter=job_filter,
+        )))
+
+    remote_boards = companies_config.get("remote_boards", {})
+    if isinstance(remote_boards, dict) and remote_boards.get("enabled", False):
+        logger.info("Fetching from remote-only boards...")
+        remote_fn = _resolve_fetch_fn(
+            "fetch_remote_board_jobs", fetch_remote_board_jobs,
+        )
+        family_tasks.append(("remote_boards", remote_fn(
+            remote_boards, db, deduplicator,
             default_search_terms=default_search_terms,
             title_include_patterns=title_include_patterns,
             job_filter=job_filter,

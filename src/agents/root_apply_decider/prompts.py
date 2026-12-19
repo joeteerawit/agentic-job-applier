@@ -23,11 +23,9 @@ Decision rules:
 - Return SKIP when the role clearly violates hard filters or is obviously a poor fit.
 - Bias toward APPLY for borderline but aligned roles.
 - Do not require the candidate to meet every listed requirement.
-- Treat the candidate as a current bachelor's student, so non-internship or non-student roles are usually a bad fit.
-- Prefer ML, AI, and MLOps roles most strongly.
-- General software roles are acceptable if they are in strong technology organizations and involve real engineering work.
-- Skip frontend-focused, IT/support, embedded, low-code, defense-related, or weak-engineering roles.
-- If compensation is listed and clearly below $25/hour, treat that as a strong negative signal.
+- Judge fit only against the Candidate Context: target roles, strongest areas, seniority, hard filters, and preferences.
+- Treat roles far below or above the candidate's experience level as a poor fit.
+- If the job requires work authorization or a location the Candidate Context rules out, return SKIP.
 - If compensation is not listed, rely on company quality and role alignment.
 - If the company is unfamiliar but the role still looks aligned, bias toward APPLY.
 - If the posted date is more than 3 months ago, return SKIP — the application window has likely closed.

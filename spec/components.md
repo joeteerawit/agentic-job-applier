@@ -120,7 +120,7 @@ The dual mode (CLI + importable) is what makes the single-container Docker desig
 | `linkedin_fetcher.py` | LinkedIn guest jobs | curl-cffi for TLS fingerprinting; 8–20s random delays; exponential backoff on 429; mutmut-instrumented |
 | `github_repo_fetcher.py` | curated GitHub repos (e.g., SimplifyJobs internships) | Per-repo |
 | `career_page_watcher.py` | generic career pages | HTTP scraper for non-ATS sites |
-| `himalayas_fetcher.py`, `remotive_fetcher.py`, `themuse_fetcher.py`, `startup_jobs_fetcher.py`, `working_nomads_fetcher.py` | Remote-only and aggregator boards | Direct APIs where available |
+| `himalayas_fetcher.py`, `remotive_fetcher.py`, `themuse_fetcher.py`, `startup_jobs_fetcher.py`, `working_nomads_fetcher.py` | Remote-only and aggregator boards | Direct APIs where available. Remotive, Himalayas and Working Nomads run through `src/orchestrator/crawl_runners/remote_boards.py` (`remote_boards:` in `companies.yaml`) |
 | `ats_scanner.py` | Zero-token ATS auto-detection | `detect_ats_provider(url)` → routes to Greenhouse/Ashby/Lever/BambooHR-specific extraction. Used by `career_page_watcher` |
 | `base_fetcher.py` | Abstract base | Async context manager; `fetch_jobs()` + `get_source_name()` |
 | `fuzzy_dedup.py` | RapidFuzz-backed fuzzy company/role matching | Not wired into the main dedup path (which is exact-hash); available for fetcher-internal use |
@@ -176,7 +176,7 @@ The dual mode (CLI + importable) is what makes the single-container Docker desig
 
 | Component | Role | Evidence |
 |---|---|---|
-| `agent.py` | Pydantic-AI agent config: `FINISHER_MODEL_NAME = "openai-responses:gpt-5.4"`, `openai_reasoning_effort="medium"`, `parallel_tool_calls=False`, `openai_previous_response_id="auto"` (chained via Responses API), `openai_prompt_cache_key="apply_finisher_v4"` | `src/agents/apply_finisher/agent.py:63-119` |
+| `agent.py` | Pydantic-AI agent config: `FINISHER_MODEL_NAME = "openai-responses:gpt-6.1-sol"`, `openai_reasoning_effort="medium"`, `parallel_tool_calls=False`, `openai_previous_response_id="auto"` (chained via Responses API), `openai_prompt_cache_key="apply_finisher_v4"` | `src/agents/apply_finisher/agent.py:63-119` |
 | `prompts.py` | System prompt split into BASE (universal) + Greenhouse + Ashby fragments. BASE encodes the one-tool-per-turn contract, the React-Select step pattern, and the verify-before-complete-apply rule | `src/agents/apply_finisher/prompts.py:22-198` |
 | `tools.py` | 8 typed Playwright tools: `agent_browser` (generic escape hatch), `fill_combobox` (React-Select pick with PointerEvent sequence), `pick_option` (listbox click), `verify_combobox_filled` (read `.select__single-value`), `dispatch_async_typeahead_query` (native input setter + event for React-Select Async), `lookup_cached_answer`, `defer`, `flag_for_verify` | `src/agents/apply_finisher/tools.py:234-634` |
 | `tools.py:_FILL_COMBOBOX_JS_TEMPLATE` | The PointerEvent sequence verified live against Cloudflare Greenhouse (2026-05-26): `PointerEvent(pointerdown) + MouseEvent(mousedown) + PointerEvent(pointerup) + MouseEvent(mouseup) + click` on control to open, same on option to commit, then check `.select__single-value` | `src/agents/apply_finisher/tools.py:44-127` |
@@ -283,7 +283,7 @@ Note: tailor and reviewer in `src/agents/resume_tailor/llm.py` bypass this abstr
 | `notifications.py` | `is_ntfy_enabled`, `send_ntfy_notification` | Fire-and-forget; failures logged at WARNING and never raised |
 | `paths.py` | `resolve_repo_root`, `resolve_database_path` | Walks up for project markers; `.env`-aware; supports both Docker bind mounts and repo-relative dev |
 | `json_types.py` | `JSONScalar`, `JSONValue`, `JSONObject`, `JSONArray`, typed accessors (`get_str`, `get_str_opt`, `get_dict`, `get_list_of_dicts`, `get_float_opt`) | `get_float_opt` rejects `bool` even though it's an int subclass |
-| `llm_pricing.py` | `register_custom_prices` | Idempotent litellm overlay registering `gpt-5-mini`, `gpt-5.4`, `gpt-5.4-mini` (both bare and `openai/` prefixed) at startup |
+| `llm_pricing.py` | `register_custom_prices` | Idempotent litellm overlay registering `gpt-5-mini`, `gpt-5.4`, `gpt-5.4-mini`, `gpt-6.1-terra`, `gpt-6.1-sol` (both bare and `openai/` prefixed) at startup |
 
 ## Extensibility hotspots
 

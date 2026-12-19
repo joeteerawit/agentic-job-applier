@@ -60,7 +60,7 @@ from src.agents.apply_finisher.tools import FINISHER_TOOLS
 # gpt-5.4-mini in /v1/chat/completions. Please use /v1/responses
 # instead." The bare ``openai:`` prefix still routes to Chat
 # Completions in pydantic-ai 1.x.
-FINISHER_MODEL_NAME: str = "openai-responses:gpt-5.4"
+FINISHER_MODEL_NAME: str = "openai-responses:gpt-6.1-sol"
 
 # Retries inside individual tool calls. ``ModelRetry`` raised from a
 # tool body counts against this budget.
@@ -70,7 +70,7 @@ FINISHER_AGENT_RETRIES: int = 2
 # prompt + tool catalog prefix is reused across runs. Bump the suffix
 # when the prompt or tool catalog changes materially — a stale cache
 # prefix would otherwise be reused against an incompatible new prompt.
-FINISHER_PROMPT_CACHE_KEY: str = "apply_finisher_v4"
+FINISHER_PROMPT_CACHE_KEY: str = "apply_finisher_v5"
 
 
 def build_finisher_agent(ats: SupportedAts) -> Agent[FinisherDeps, FinisherResult]:

@@ -11,9 +11,12 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
+
+from src.database.db_manager import DatabaseManager
 
 import src.workers.apply as process_apply_jobs
 
@@ -181,6 +184,8 @@ async def test_supervisor_apply_factory_passes_safe_mode_to_loop(
         dry_run: bool,
         **_unused: object,
     ) -> None:
+        # A private connection: sharing one mixes transactions between loops.
+        assert isinstance(db, DatabaseManager)
         del db, output_base_dir, cdp_url, _unused
         captured.append(dry_run)
 
@@ -192,7 +197,7 @@ async def test_supervisor_apply_factory_passes_safe_mode_to_loop(
         apply_cdp_url = "http://localhost:9222"
 
     class _StubSupervisor:
-        _db = None
+        _db = SimpleNamespace(db_path=":memory:")
         _config = _StubConfig()
 
         async def run(self) -> None:

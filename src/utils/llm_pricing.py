@@ -5,7 +5,8 @@ version's bundled price map.
 Called once at process startup (api/main.py) and once at script startup
 (scripts/process_apply_jobs.py __main__). Idempotent.
 
-Prices verified 2026-05-25 against OpenAI's published API pricing.
+Prices verified 2026-05-25 against OpenAI's published API pricing
+(gpt-6.1 rows: 2026-12-19).
 """
 
 from __future__ import annotations
@@ -34,6 +35,20 @@ _PRICES: dict[str, dict[str, float | str]] = {
         "input_cost_per_token": 0.75 * _M,
         "output_cost_per_token": 4.50 * _M,
         "cache_read_input_token_cost": 0.075 * _M,
+        "litellm_provider": "openai",
+        "mode": "chat",
+    },
+    "gpt-6.1-terra": {
+        "input_cost_per_token": 1.00 * _M,
+        "output_cost_per_token": 5.00 * _M,
+        "cache_read_input_token_cost": 0.05 * _M,
+        "litellm_provider": "openai",
+        "mode": "chat",
+    },
+    "gpt-6.1-sol": {
+        "input_cost_per_token": 2.00 * _M,
+        "output_cost_per_token": 10.00 * _M,
+        "cache_read_input_token_cost": 0.10 * _M,
         "litellm_provider": "openai",
         "mode": "chat",
     },

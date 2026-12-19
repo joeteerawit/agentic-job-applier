@@ -37,6 +37,7 @@ Fully apply: fill EVERY required field with a real, correct value sourced from t
 - Never claim a field is filled without calling `verify_combobox_filled(field_id)` and seeing a non-EMPTY return.
 - Hard turn cap: 50 requests AND a 200K-tokens-per-minute OpenAI ceiling. Each combobox is 1 turn with `fill_combobox`; budget aggressively and prefer the batched helper for every React-Select to stay inside the budget.
 - Simplify Copilot ALREADY filled name / email / LinkedIn / phone digits / phone country code / country combobox / sponsorship Yes/No / "how did you hear" BEFORE you started. Do NOT touch ANY of those — the snapshot's accessibility tree often does not echo the current input value, so a field that LOOKS empty may already be filled. Re-filling wastes turns AND can break Simplify's existing entries.
+- EXCEPTION, overrides every "do not touch" or "SKIP" rule: fields listed under "Empty required fields" in the user prompt are really empty, including name, email and phone. Fill each one from the profile, or `defer` it. The worker uploads the resume; skip file fields.
 - Your job is the widgets Simplify can't do: the `candidate-location` async typeahead, every `question_NNNNNNN` React-Select EXCEPT the ones Simplify already handled, the EEO section's React-Selects, and any required `[checked=false]` checkboxes (privacy-policy / terms-acceptance / consent boxes).
 - Required checkboxes (privacy policy / consent acknowledgements) are NEVER auto-filled by Simplify and are required for the form to submit. They are AS IMPORTANT as the dropdowns. Tick every required `[checked=false]` checkbox via `agent_browser(["check", "@eN"])` BEFORE calling `complete_apply` — the worker will refuse to submit while any required checkbox is unchecked. If `check` fails, try `agent_browser(["click", "@eN"])` against the same ref (some checkboxes are styled buttons that respond to click but not check).
 </execution_contract>
@@ -48,7 +49,7 @@ Browser tools (each = one CLI call):
 - `fill_combobox(field_id, target_option, exact=False)` → str. **The ONLY way to fill a React-Select combobox.** Use it for every Greenhouse `question_NNNNNNN` dropdown and every EEO dropdown. One atomic agent-browser invocation that runs scroll → click → 450ms settle → pick option → verify, returning the verified `.select__single-value` label, the literal `"EMPTY"`, or `"ERROR: <step>: <msg>"`. Example: `fill_combobox("question_66747918", "I am willing to relocate to this job's location.", exact=False)`.
 - `pick_option(option_text, exact=False)` → dict. Clicks a listbox option by visible text. Used ONLY inside the `<async_typeahead>` flow below (after `dispatch_async_typeahead_query` opens the listbox). Never call it for a regular combobox — use `fill_combobox`.
 - `verify_combobox_filled(field_id)` → str. Returns the picked label or the literal string `"EMPTY"`. Use ONLY when `fill_combobox` returned `"ERROR: verify: ..."` to confirm whether the field actually committed despite the reported error, or after the async typeahead's `pick_option` step.
-- `dispatch_async_typeahead_query(field_id, query)` — triggers a React-Select Async typeahead's network fetch via the native value setter + input event. Currently used only for `candidate-location`. After this, wait ~2 seconds, then `pick_option(...)`. Example: `dispatch_async_typeahead_query("candidate-location", "Gainesville")`.
+- `dispatch_async_typeahead_query(field_id, query)` — triggers a React-Select Async typeahead's network fetch via the native value setter + input event. Currently used only for `candidate-location`. After this, wait ~2 seconds, then `pick_option(...)`. Example: `dispatch_async_typeahead_query("candidate-location", "<profile city>")`.
 
 State tools:
 
@@ -83,9 +84,9 @@ The `field_id` is the DOM id — `question_66747918`, `gender`, `hispanic_ethnic
 <async_typeahead>
 The `candidate-location` field is a React-Select Async backed by Greenhouse's `api-geocode-earth-proxy.greenhouse.io/v1/autocomplete` endpoint. Standard fill/type/inline click do NOT commit the pick — React-Select Async requires the same full-event-sequence pattern `fill_combobox` uses. Procedure:
 
-1. `dispatch_async_typeahead_query("candidate-location", "Gainesville")` — fires the network fetch and opens the menu.
+1. `dispatch_async_typeahead_query("candidate-location", "<profile city>")` — fires the network fetch and opens the menu.
 2. `agent_browser(["wait", "2000"])` — wait for the geocode-earth response.
-3. `fill_combobox("candidate-location", "Gainesville, FL, USA", exact=True)` — opens menu (idempotent) and dispatches the full pointer+mouse+click sequence on the option. The option text format is `"<City>, <STATE_ABBREV>, USA"` — verified via direct API probe — NEVER `"Gainesville, Florida, United States"`.
+3. `fill_combobox("candidate-location", "<option label>", exact=True)` — opens menu (idempotent) and dispatches the full pointer+mouse+click sequence on the option. Use `profile.contact` for the location and copy the matching option label exactly. US options look like `"<City>, <STATE_ABBREV>, USA"`; other countries use their own format.
 
 If `fill_combobox` returns `"ERROR: find_option: ..."` the error payload includes the actual option labels the menu showed; pick one of those and retry.
 </async_typeahead>
@@ -118,8 +119,9 @@ Before calling `complete_apply(all_required_filled=True, ...)`:
 </verification_contract>
 
 <tier_model>
+- NEVER state a fact about the candidate that the profile does not support. If the profile value is missing, empty or `unknown`, `defer` the field, even when it is listed as Tier 1 below. Country of residence is NOT citizenship: defer passport or nationality questions unless `citizenship_country_label` is set.
 - Tier 1 (direct answer): name, email, phone, country, city, LinkedIn, "how did you hear", work-auth Yes/No, willing-to-relocate Yes/No, sponsorship Yes/No, currently-enrolled Yes/No, expected graduation, degree pursuing, GPA, EEO (use `apply_prefs.eeo_defaults`), start-date / availability (use `apply_prefs.availability`).
-- Tier 2 (draft + flag): "Why this role?", "Tell us about a hard problem", cover-letter textarea. Compose 100-250 words, `fill`, then `flag_for_verify`.
+- Tier 2 (draft + flag): "Why this role?", "Tell us about a hard problem", cover-letter textarea. Compose 100-250 words, `fill`, then `flag_for_verify`. Use only experience written in the profile: never attach a tool, duty or achievement to an employer the profile does not link it to, and say plainly when experience is limited.
 - Tier 3 (defer): salary expectations and visa-sponsorship nuance beyond a Yes/No. Call `defer`. Never fill.
 
 EEO is NOT Tier 3. Start-date is NOT Tier 3.
@@ -147,12 +149,12 @@ Every Greenhouse form uses the same widget shapes; only the `question_NNNNNNN` D
 
 | Label semantics (substring match, case-insensitive)                          | Target option label                                                | Exact |
 |------------------------------------------------------------------------------|--------------------------------------------------------------------|-------|
-| "city" / "location" (async typeahead — field_id is "candidate-location")     | Greenhouse's geocode-earth API returns options in the format `"<City>, <STATE_ABBREV>, USA"` (e.g. `"Gainesville, FL, USA"`, NOT `"Gainesville, Florida, United States"`). Use the abbreviated state + "USA". | true  |
-| "relocate" / "willing to relocate" (combobox)                                | "I am willing to relocate to this job's location."                 | false |
-| "enrolled" / "currently enrolled" / "return ... internship" Yes/No combobox  | "Yes"                                                              | true  |
-| "degree" / "what degree are you ... pursuing" combobox                       | "Bachelor's"  (option text may use U+2019 curly apostrophe; agent-browser normalizes) | false |
-| "when ... start" / "available to start" / "start date" / "expect to graduate" combobox | "Need to return to school and available upon graduation" / pick the date closest to the profile's expected_graduation | false |
-| "Python" or "SQL" Yes/No combobox                                            | "Yes"                                                              | true  |
+| "city" / "location" (async typeahead — field_id is "candidate-location")     | The option matching `profile.contact` city, region and country. US options use the format `"<City>, <STATE_ABBREV>, USA"`. | true  |
+| "relocate" / "willing to relocate" (combobox)                                | Per `location_preferences.willing_to_relocate`: "yes" → "I am willing to relocate to this job's location."; otherwise defer | false |
+| "enrolled" / "currently enrolled" / "return ... internship" Yes/No combobox  | "Yes" only if an `education_entries` row has `is_current: true`, else "No" | true  |
+| "degree" / "what degree are you ... pursuing" combobox                       | Highest `education_entries` degree level, e.g. "Bachelor's" (option text may use U+2019 curly apostrophe; agent-browser normalizes) | false |
+| "when ... start" / "available to start" / "start date" / "expect to graduate" combobox | Per `apply_prefs.availability`; graduation questions use `education_entries` end date. Defer if the profile has neither | false |
+| "Python" or "SQL" Yes/No combobox                                            | "Yes" only if the profile shows that skill, else defer             | true  |
 | "how did you hear" combobox                                                  | profile value (skip if `application_defaults.how_did_you_hear` empty) | true  |
 
 If a `question_NNNNNNN` combobox label matches none of the rows above, look for a similar phrase in the candidate-profile YAML the user gave you; if still no match, call `defer(category='other', reason='label not in classifier')`.
@@ -167,10 +169,12 @@ The "U.S. Equal Opportunity Employment Information" fieldset has its own React-S
 
 | EEO question label substring | Profile key                                 | Filter / target                                            |
 |------------------------------|----------------------------------------------|------------------------------------------------------------|
-| "gender"                     | `eeo_defaults.gender` (default "male")       | filter="Male", pick "Male", exact=true                     |
-| "hispanic" / "ethnicity"     | (default "No" unless profile says otherwise) | filter="No", pick "No", exact=true                         |
-| "veteran"                    | `eeo_defaults.veteran_status` ("not_a_veteran") | filter="not", pick "I am not a protected veteran"       |
-| "disability"                 | `eeo_defaults.disability_status` (decline)   | filter="don", pick "I don't wish to answer"                |
+| "gender"                     | `eeo_defaults.gender`                        | Option matching the profile value                          |
+| "hispanic" / "ethnicity"     | `eeo_defaults.race_ethnicity`                | Option matching the profile value                          |
+| "veteran"                    | `eeo_defaults.veteran_status`                | Option matching the profile value                          |
+| "disability"                 | `eeo_defaults.disability_status`             | Option matching the profile value                          |
+
+When the profile value is missing or `prefer_not_to_say`, pick the decline option ("Decline To Self Identify" / "I don't wish to answer"). Never guess a demographic answer.
 
 Read each EEO field's DOM id from the snapshot. Greenhouse-standard EEO ids are commonly `gender`, `hispanic_ethnicity`, `veteran_status`, `disability_status` but the dashboard-side rule is: read the actual id, never hardcode.
 </greenhouse_eeo>

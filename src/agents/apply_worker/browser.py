@@ -10,12 +10,16 @@ Purpose:
 from __future__ import annotations
 
 import asyncio
+import shutil
+import re
+import socket
 import json
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlparse
 
 import httpx
+import yaml
 from loguru import logger
 from playwright.async_api import Page
 from playwright.async_api import async_playwright
@@ -44,6 +48,7 @@ from src.agents.apply_worker.schemas import ATSPlatform
 from src.agents.apply_worker.schemas import DEFAULT_CDP_URL
 from src.agents.apply_worker.schemas import DEFAULT_PAGE_LOAD_TIMEOUT_MS
 from src.agents.apply_worker.schemas import FinisherDiagnostics
+from src.agents.apply_worker.schemas import UnresolvedField
 from src.agents.apply_worker.schemas import SIMPLIFY_POLL_INTERVAL_MS
 from src.agents.apply_worker.schemas import SIMPLIFY_POLL_TIMEOUT_MS
 
@@ -312,6 +317,81 @@ async def _ensure_agent_browser_session(
     return True, ""
 
 
+def _named_resume_copy(
+    pdf_path: Path, target_dir: Path, context: FinisherContext | None
+) -> Path:
+    """Copy the resume to a file name a recruiter can recognize.
+
+    Purpose:
+        Build artifacts are named by hash or variant, and forms show that name.
+    Args:
+        pdf_path: Resume PDF selected for this application.
+        target_dir: Artifact directory of this run.
+        context: Finisher context holding the candidate profile path.
+    Output:
+        Returns the named copy, or ``pdf_path`` when no name is available.
+    """
+
+    if context is None:
+        return pdf_path
+    try:
+        data = yaml.safe_load(context.candidate_profile_path.read_text("utf-8"))
+        name = re.sub(r"[^\w]+", "-", data["profile"]["contact"]["full_name"]).strip("-")
+        if not name:
+            return pdf_path
+        return Path(shutil.copyfile(pdf_path, target_dir / f"{name}-Resume.pdf"))
+    except (OSError, KeyError, TypeError, yaml.YAMLError) as exc:
+        logger.warning("Uploading resume under its original name: {}", exc)
+        return pdf_path
+
+
+def _empty_required_labels(fields: list[UnresolvedField]) -> list[str]:
+    """List the required form fields that have no value.
+
+    Purpose:
+        Tell the finisher what is really empty and hold submit when any remain.
+    Args:
+        fields: Result of ``scan_unresolved_fields``.
+    Output:
+        Returns unique labels, or selectors for unlabeled fields, in form order.
+    """
+
+    return list(
+        dict.fromkeys(
+            field.label or field.selector
+            for field in fields
+            if field.is_required and not field.current_value.strip()
+        )
+    )
+
+
+async def _resolve_cdp_host_to_ip(cdp_url: str) -> str:
+    """Replace a hostname in the CDP URL with its IPv4 address.
+
+    Purpose:
+        Chrome builds its WebSocket URL from the Host header. A name such as
+        ``host.docker.internal`` is rejected, and the ``localhost`` override
+        yields a URL that points at the container itself. An IP literal is
+        accepted and echoed back, so it works for every CDP client.
+    Args:
+        cdp_url: Configured CDP endpoint URL.
+    Output:
+        Returns the URL with an IPv4 host, or the input when it is already
+        usable or cannot be resolved.
+    """
+
+    parsed = urlparse(cdp_url)
+    if not parsed.hostname or not parsed.port or parsed.hostname in {"localhost", "::1"}:
+        return cdp_url
+    try:
+        infos = await asyncio.get_running_loop().getaddrinfo(
+            parsed.hostname, parsed.port, family=socket.AF_INET
+        )
+    except OSError:
+        return cdp_url
+    return parsed._replace(netloc=f"{infos[0][4][0]}:{parsed.port}").geturl()
+
+
 async def check_chrome_reachable(cdp_url: str = DEFAULT_CDP_URL) -> bool:
     """Verify that Chrome is running and reachable over CDP.
 
@@ -376,6 +456,7 @@ async def apply_to_job(
         ``FinisherDiagnostics`` payload + deferred-questions list.
     """
 
+    cdp_url = await _resolve_cdp_host_to_ip(cdp_url)
     artifact_dir.mkdir(parents=True, exist_ok=True)
     screenshot_path = artifact_dir / "screenshot_pre_submit.png"
     dom_snapshot_path = artifact_dir / "dom_snapshot.html"
@@ -578,9 +659,12 @@ async def _run_application_flow(
     # the resume Simplify has on file (storage.googleapis.com/simplify-resumes/...).
     # Once that happens, the form is no longer visible to upload to. So we
     # always upload our tailored PDF to the form's file input first.
+    upload_path = _named_resume_copy(
+        resume_pdf_path, screenshot_path.parent, finisher_context
+    )
     logger.info("Uploading resume for job_hash={}...", job_hash)
     try:
-        resume_uploaded = await upload_resume(playwright_page, resume_pdf_path)
+        resume_uploaded = await upload_resume(playwright_page, upload_path)
         if resume_uploaded:
             logger.info("Resume uploaded successfully for job_hash={}", job_hash)
         else:
@@ -631,7 +715,7 @@ async def _run_application_flow(
         # wins. Greenhouse's file input replaces on re-upload; no need
         # to clear first.
         try:
-            reupload_ok = await upload_resume(playwright_page, resume_pdf_path)
+            reupload_ok = await upload_resume(playwright_page, upload_path)
             if reupload_ok:
                 logger.info(
                     "Tailored resume re-uploaded after Simplify settle "
@@ -747,6 +831,7 @@ async def _run_application_flow(
                 defer_rules=deps.defer_rules,
                 cache=deps.answer_cache,
                 apply_run_id=apply_run_id,
+                empty_required_fields=_empty_required_labels(unresolved_fields),
             )
             logger.info(
                 "Finisher returned outcome={} turns={} cost=${:.4f} "
@@ -771,6 +856,23 @@ async def _run_application_flow(
             ats_platform,
             job_hash,
         )
+
+    # Trust the form over the agent's own claim that everything is filled.
+    if finisher_result is not None:
+        try:
+            unresolved_fields = await scan_unresolved_fields(playwright_page)
+            missing = _empty_required_labels(unresolved_fields)
+        except Exception as exc:  # noqa: BLE001
+            missing = [f"form could not be re-read: {exc}"]
+        if not resume_uploaded:
+            missing.append("Resume")
+        if missing:
+            logger.warning(
+                "Required fields still empty for job_hash={}: {}", job_hash, missing
+            )
+            finisher_result = finisher_result.model_copy(
+                update={"all_required_filled": False}
+            )
 
     # Step 9: Capture artifacts
     await _save_screenshot_safe(playwright_page, screenshot_path)
@@ -831,26 +933,6 @@ async def _run_application_flow(
     deferred_payload: list[dict[str, object]] = []
     if finisher_result is not None:
         deferred_payload = [d.model_dump() for d in finisher_result.deferred_questions]
-
-    # Submit failed silently (no URL change, no toast) — classify as a
-    # recoverable failure so the worker's retry path can re-attempt.
-    if can_auto_submit and outcome == ApplyOutcome.FAILED_OTHER:
-        return ApplyRunResult(
-            success=False,
-            outcome=outcome,
-            failure_reason="submit_no_url_change_no_toast",
-            resume_pdf_path=str(resume_pdf_path),
-            resume_source=None,
-            confidence_score=confidence_report.score,
-            confidence_report=confidence_report,
-            screenshot_path=str(screenshot_path),
-            dom_snapshot_path=str(dom_snapshot_path),
-            unresolved_fields=unresolved_fields,
-            ats_platform=ats_platform,
-            page_url=playwright_page.url,
-            finisher_diagnostics=diagnostics,
-            deferred_questions=deferred_payload,
-        )
 
     return ApplyRunResult(
         success=True,

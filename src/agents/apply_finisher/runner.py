@@ -465,6 +465,7 @@ async def run_finisher(
     defer_rules: "DeferRules",
     cache: "AnswerCache",
     apply_run_id: int | None = None,
+    empty_required_fields: list[str] | None = None,
 ) -> FinisherResult:
     """Drive one full finisher run end-to-end.
 
@@ -491,6 +492,7 @@ async def run_finisher(
             ``stage=APPLY, phase=finisher`` so dashboard analytics
             attribute finisher spend correctly. Passing ``None`` (the
             default) is the test / standalone-script path.
+        empty_required_fields: Labels the worker read as empty on the form.
     Returns:
         Populated ``FinisherResult``. ``outcome="COMPLETE"`` is the
         only state in which the gate may auto-submit.
@@ -526,6 +528,10 @@ async def run_finisher(
         profile_yaml=profile_yaml,
         job_description_excerpt=job_description_excerpt,
     )
+    if empty_required_fields:
+        user_prompt += "\n\nEmpty required fields (read from the form):\n" + "\n".join(
+            f"- {label}" for label in empty_required_fields
+        )
     usage_limits = UsageLimits(
         request_limit=_REQUEST_LIMIT,
         tool_calls_limit=_TOOL_CALL_LIMIT,

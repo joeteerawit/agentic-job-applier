@@ -17,7 +17,7 @@ def build_openai_litellm_model(*, model_name: str) -> Any:
         Keep OpenAI credential validation and LiteLLM import handling in one
         place so each agent package does not duplicate this wiring.
     Args:
-        model_name: Fully qualified LiteLLM model string such as `openai/gpt-5-mini`.
+        model_name: Fully qualified LiteLLM model string such as `openai/gpt-6.1-terra`.
     Output:
         Returns a configured LiteLLM model instance compatible with ADK.
     """

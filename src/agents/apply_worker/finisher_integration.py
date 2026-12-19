@@ -51,7 +51,13 @@ _SUBMIT_ERROR_SELECTORS: tuple[str, ...] = (
     ".error",
     ".invalid-feedback",
     ".field-error",
+    ".ashby-application-form-failure-container",
+    ".ashby-application-form-blocked-application-container",
 )
+
+# Ashby confirms on the same page, so its URL never changes.
+_SUBMIT_SUCCESS_SELECTOR: str = ".ashby-application-form-success-container"
+_SUBMIT_SUCCESS_WAIT_TIMEOUT_MS: int = 15_000
 
 # Wait budget after submit click for URL navigation OR success element.
 _SUBMIT_URL_WAIT_TIMEOUT_MS: int = 5_000
@@ -285,12 +291,9 @@ async def try_submit_and_classify(
 
     Purpose:
         Single helper the worker calls once the gate authorizes
-        auto-submit. Waits up to 5s for a URL change (the canonical
-        success signal). If the URL doesn't change, scrapes visible
-        error toasts: presence of a toast → ``NEEDS_REVIEW`` (validation
-        failure the human can fix); absence → ``FAILED_OTHER`` (network
-        / captcha / silent rejection, handled by the existing retry
-        path).
+        auto-submit. A URL change or Ashby's success message means
+        ``SUBMITTED``. Anything else is ``NEEDS_REVIEW``: once Submit was
+        clicked, an automatic retry could send a duplicate application.
     Args:
         page: Playwright async page sitting on the filled form.
         ats_platform: Detected ATS platform; selects the submit selector.
@@ -313,7 +316,8 @@ async def try_submit_and_classify(
         await page.locator(selector).first.click()
     except Exception as exc:
         logger.warning("Submit click failed via {}: {}", selector, exc)
-        return ApplyOutcome.FAILED_OTHER, [f"submit_click_failed: {exc}"]
+        # The click may have landed before the error, so never auto-retry.
+        return ApplyOutcome.NEEDS_REVIEW, [f"submit_click_failed: {exc}"]
 
     # Wait up to 5s for the URL to change (the canonical success signal).
     try:
@@ -328,6 +332,16 @@ async def try_submit_and_classify(
             "Submit waited {}ms without URL change; scraping toasts",
             _SUBMIT_URL_WAIT_TIMEOUT_MS,
         )
+
+    if ats_platform == ATSPlatform.ASHBY:
+        try:
+            await page.locator(_SUBMIT_SUCCESS_SELECTOR).first.wait_for(
+                timeout=_SUBMIT_SUCCESS_WAIT_TIMEOUT_MS
+            )
+            logger.info("Submit succeeded — success message shown")
+            return ApplyOutcome.SUBMITTED, []
+        except Exception as exc:
+            logger.info("No submit success message: {}", exc)
 
     # URL didn't change — scrape toasts to classify validation vs network.
     toast_texts: list[str] = []
@@ -347,10 +361,11 @@ async def try_submit_and_classify(
         logger.info("Submit blocked by validation: {}", toast_texts[:3])
         return ApplyOutcome.NEEDS_REVIEW, toast_texts
 
-    # No toast + no URL change → treat as a recoverable infra failure so
-    # the existing exponential-backoff retry path kicks in.
-    logger.warning("Submit had no URL change and no visible toast — FAILED")
-    return ApplyOutcome.FAILED_OTHER, []
+    # A retry here could send the same application twice; let a human check.
+    logger.warning("Submit could not be confirmed; leaving as NEEDS_REVIEW")
+    return ApplyOutcome.NEEDS_REVIEW, [
+        "submit_unconfirmed: check your email before applying again"
+    ]
 
 
 def synthesize_diagnostics(

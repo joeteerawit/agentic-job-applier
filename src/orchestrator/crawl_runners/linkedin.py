@@ -60,7 +60,11 @@ async def fetch_linkedin_jobs(
     # common path is a fresh onboarding writing target_roles into the profile.
     if default_search_terms:
         searches = [
-            {"search_term": term, "location": "United States"}
+            {
+                "search_term": term,
+                "location": linkedin_config.get("default_location", "United States"),
+                "work_type": linkedin_config.get("default_work_type"),
+            }
             for term in default_search_terms
         ]
     elif configured_searches:
