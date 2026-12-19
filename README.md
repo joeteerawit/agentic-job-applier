@@ -11,7 +11,7 @@ A self-hosted, AI-driven job discovery and application pipeline. It crawls a lon
 | ATS / company career portals | Greenhouse, Workday, Lever, Ashby, iCIMS, Taleo                      |
 | Aggregators (via JobSpy)     | Indeed, LinkedIn, Glassdoor                                          |
 | Direct LinkedIn scraper      | LinkedIn (separate from JobSpy)                                      |
-| Remote-only boards           | Remotive, Himalayas, Working Nomads                                  |
+| Remote-only boards           | Remotive, Himalayas, Working Nomads, Elixir Jobs, Elixir Forum, CryptoJobsList, web3.career, HN Who is hiring |
 | General job boards           | The Muse, Adzuna, Startup Jobs                                       |
 | Curated GitHub repos         | e.g. SimplifyJobs internships repos via the GitHub fetcher           |
 | Custom company watchers      | Direct career-page polling for non-ATS sites                         |

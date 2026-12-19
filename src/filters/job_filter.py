@@ -217,6 +217,10 @@ class JobFilter:
         if job.is_remote:
             return None
 
+        exempt = self._hard.get("remote_exempt_companies") or []
+        if job.company.lower() in {str(name).lower() for name in exempt}:
+            return None
+
         return FilterAction.REJECT, "job is not remote (require_remote enabled)"
 
     def _check_exclude_company(

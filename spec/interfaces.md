@@ -250,6 +250,7 @@ hard_filters:
   require_title_patterns: [regex]   # at least one must match
   exclude_locations: [str]          # substring match
   require_remote: bool
+  remote_exempt_companies: [str]    # on-site jobs kept for these companies
   exclude_companies: [str]          # exact, case-insensitive
   max_days_old: int                 # 0 disables
   min_salary_usd: int               # 0 disables

@@ -175,7 +175,10 @@ class JobPosting(BaseModel):
         # centralizes the remote-detection heuristic in one place.
         if self.is_remote is None and self.location:
             location = self.location.lower()
-            remote_keywords = ["remote", "anywhere", "work from home", "wfh", "distributed"]
+            remote_keywords = [
+                "remote", "anywhere", "work from home", "wfh", "distributed",
+                "home based", "home-based", "worldwide", "global",
+            ]
             self.is_remote = any(keyword in location for keyword in remote_keywords)
         return self
 

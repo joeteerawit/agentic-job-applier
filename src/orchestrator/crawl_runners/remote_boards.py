@@ -1,6 +1,6 @@
 """Orchestrator entry point for the remote-only public job APIs.
 
-Remotive, Himalayas, and Working Nomads publish slowly changing feeds and ask
+Remotive, Himalayas, Working Nomads and the community boards publish slowly changing feeds and ask
 clients to poll only a few times a day, so every board is throttled through
 ``crawl_history`` instead of being fetched on each discovery cycle.
 """
@@ -13,6 +13,7 @@ from typing import Any
 from loguru import logger
 
 from src.database.db_manager import DatabaseManager
+from src.fetchers.community_board_fetcher import CommunityBoardFetcher
 from src.fetchers.himalayas_fetcher import HimalayasFetcher
 from src.fetchers.remotive_fetcher import RemotiveFetcher
 from src.fetchers.working_nomads_fetcher import WorkingNomadsFetcher
@@ -90,7 +91,14 @@ async def fetch_remote_board_jobs(
     # Remotive and Working Nomads return their whole feed in one request, so
     # only Himalayas is expanded per search term.
     crawls: list[
-        tuple[str, str, RemotiveFetcher | WorkingNomadsFetcher | HimalayasFetcher]
+        tuple[
+            str,
+            str,
+            RemotiveFetcher
+            | WorkingNomadsFetcher
+            | HimalayasFetcher
+            | CommunityBoardFetcher,
+        ]
     ] = [
         ("remotive", "all", RemotiveFetcher()),
         ("working_nomads", "development", WorkingNomadsFetcher(category="development")),
@@ -99,6 +107,10 @@ async def fetch_remote_board_jobs(
         ("himalayas", f"{term}@{country or 'any'}",
          HimalayasFetcher(search_term=term, country=country))
         for term in default_search_terms or []
+    ]
+    crawls += [
+        (board, "all", CommunityBoardFetcher(board))
+        for board in config.get("community_boards") or []
     ]
 
     discovered = new = succeeded = failed = 0

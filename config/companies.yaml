@@ -4,6 +4,29 @@
 # NVIDIA excluded (current employer).
 
 greenhouse_companies:
+  # ── Hire worldwide or in Asia ──────────────────────────────────────
+  Canonical:
+    greenhouse_id: "canonical"
+    priority: 1
+  Agoda:
+    greenhouse_id: "agoda"
+    priority: 1
+  OKX:
+    greenhouse_id: "okx"
+    priority: 1
+  Alpaca:
+    greenhouse_id: "alpaca"
+    priority: 1
+  Wikimedia Foundation:
+    greenhouse_id: "wikimedia"
+    priority: 1
+  Sourcegraph:
+    greenhouse_id: "sourcegraph91"
+    priority: 1
+  Sporty Group:
+    greenhouse_id: "sportygroup"
+    priority: 1
+
   # ── AI Labs ────────────────────────────────────────────────────────
   Anthropic:
     greenhouse_id: "anthropic"
@@ -397,6 +420,29 @@ lever_companies:
 
 # ── Ashby ATS ────────────────────────────────────────────────────────
 ashby_companies:
+  # Hire worldwide or in Asia, mostly web3
+  Phantom:
+    board_id: "phantom"
+    priority: 1
+  Railway:
+    board_id: "railway"
+    priority: 1
+  Alchemy:
+    board_id: "alchemy"
+    priority: 1
+  Ava Labs:
+    board_id: "ava-labs"
+    priority: 1
+  Turnkey:
+    board_id: "turnkey"
+    priority: 1
+  Blockstream:
+    board_id: "blockstream"
+    priority: 1
+  Consensys:
+    board_id: "consensys"
+    priority: 1
+
   # AI Labs
   OpenAI:
     board_id: "openai"
@@ -527,7 +573,7 @@ github_repos:
     repo: Summer2026-Internships
     branch: dev
     json_path: .github/scripts/listings.json
-    enabled: true
+    enabled: false
 
 
 # ── Remote-only boards: Remotive, Himalayas, Working Nomads ─────────
@@ -535,6 +581,12 @@ remote_boards:
   enabled: true
   interval_hours: 6   # Remotive allows at most 4 requests per day.
   country: "TH"       # Himalayas: only jobs open to this country ("" = any).
+  community_boards:
+    - elixirjobs
+    - elixir_forum
+    - cryptojobslist
+    - web3_career
+    - hn_hiring
 
 
 # ── Direct LinkedIn scraping ────────────────────────────────────────

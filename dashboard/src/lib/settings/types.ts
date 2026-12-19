@@ -27,6 +27,8 @@ export interface FiltersGuidedDraft {
   readonly hard_exclude_locations: string;
   /** When true only keep remote/hybrid jobs. */
   readonly hard_require_remote: boolean;
+  /** Companies whose on-site jobs are kept — one per line. Edited in YAML only. */
+  readonly hard_remote_exempt_companies: string;
   /** Company names to never import — one per line. */
   readonly hard_exclude_companies: string;
   /** Reject jobs older than this many days (0 = disabled). */

@@ -120,7 +120,7 @@ The dual mode (CLI + importable) is what makes the single-container Docker desig
 | `linkedin_fetcher.py` | LinkedIn guest jobs | curl-cffi for TLS fingerprinting; 8–20s random delays; exponential backoff on 429; mutmut-instrumented |
 | `github_repo_fetcher.py` | curated GitHub repos (e.g., SimplifyJobs internships) | Per-repo |
 | `career_page_watcher.py` | generic career pages | HTTP scraper for non-ATS sites |
-| `himalayas_fetcher.py`, `remotive_fetcher.py`, `themuse_fetcher.py`, `startup_jobs_fetcher.py`, `working_nomads_fetcher.py` | Remote-only and aggregator boards | Direct APIs where available. Remotive, Himalayas and Working Nomads run through `src/orchestrator/crawl_runners/remote_boards.py` (`remote_boards:` in `companies.yaml`) |
+| `himalayas_fetcher.py`, `remotive_fetcher.py`, `themuse_fetcher.py`, `startup_jobs_fetcher.py`, `working_nomads_fetcher.py`, `community_board_fetcher.py` | Remote-only and aggregator boards | Direct APIs where available. Remotive, Himalayas, Working Nomads and the community boards (Elixir Jobs, Elixir Forum, CryptoJobsList, web3.career, HN Who is hiring) run through `src/orchestrator/crawl_runners/remote_boards.py` (`remote_boards:` in `companies.yaml`) |
 | `ats_scanner.py` | Zero-token ATS auto-detection | `detect_ats_provider(url)` → routes to Greenhouse/Ashby/Lever/BambooHR-specific extraction. Used by `career_page_watcher` |
 | `base_fetcher.py` | Abstract base | Async context manager; `fetch_jobs()` + `get_source_name()` |
 | `fuzzy_dedup.py` | RapidFuzz-backed fuzzy company/role matching | Not wired into the main dedup path (which is exact-hash); available for fetcher-internal use |

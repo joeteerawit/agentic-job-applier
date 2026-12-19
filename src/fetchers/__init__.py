@@ -5,6 +5,7 @@ from src.fetchers.ashby_fetcher import AshbyFetcher
 from src.fetchers.ats_scanner import ATSScanner, PortalConfig
 from src.fetchers.base_fetcher import BaseFetcher
 from src.fetchers.career_page_watcher import CareerPageWatcher
+from src.fetchers.community_board_fetcher import CommunityBoardFetcher
 from src.fetchers.errors import FetchError
 from src.fetchers.fuzzy_dedup import is_fuzzy_duplicate, normalize_company_name
 from src.fetchers.github_repo_fetcher import GitHubRepoFetcher
@@ -28,6 +29,7 @@ __all__ = [
     "AshbyFetcher",
     "BaseFetcher",
     "CareerPageWatcher",
+    "CommunityBoardFetcher",
     "FetchError",
     "GitHubRepoFetcher",
     "GreenhouseFetcher",
