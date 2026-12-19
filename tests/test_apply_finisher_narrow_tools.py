@@ -15,6 +15,7 @@ from pydantic_ai import ModelRetry
 
 from src.agents.apply_finisher import tools as tools_module
 from src.agents.apply_finisher.tools import (
+    _validate_field_id,
     dispatch_async_typeahead_query,
     fill_combobox,
     pick_option,
@@ -389,8 +390,15 @@ async def test_fill_combobox_rejects_snapshot_ref_field_id() -> None:
 
 
 @pytest.mark.asyncio
-async def test_fill_combobox_rejects_invalid_field_id() -> None:
+@pytest.mark.parametrize("field_id", ["bad id!", "a[]b", "[]", "x']"])
+async def test_fill_combobox_rejects_invalid_field_id(field_id: str) -> None:
     """A field_id with illegal chars fails closed via ModelRetry."""
 
     with pytest.raises(ModelRetry):
-        await fill_combobox("bad id!", "United States +1")
+        await fill_combobox(field_id, "United States +1")
+
+
+def test_multi_select_field_id_is_accepted() -> None:
+    """Greenhouse ends multi-select ids with brackets."""
+
+    assert _validate_field_id("question_49720224[]") == "question_49720224[]"
