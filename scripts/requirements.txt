@@ -1,1 +1,16 @@
+# For .github/workflows/refresh_greenhouse_slugs.yml. Regenerate: echo httpx==X | uv pip compile - --universal --no-header -o scripts/requirements.txt
+anyio==4.16.0
+    # via httpx
+certifi==2026.11.20
+    # via
+    #   httpcore
+    #   httpx
+h11==0.16.0
+    # via httpcore
+httpcore==1.0.9
+    # via httpx
 httpx==0.29.0
+idna==3.22
+    # via
+    #   anyio
+    #   httpx

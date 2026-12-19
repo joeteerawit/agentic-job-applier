@@ -21,7 +21,7 @@ jobs:
           python-version: "3.15"
 
       - name: Install dependencies
-        run: pip install httpx==0.29.0
+        run: pip install -r scripts/requirements.txt
 
       - name: Run backfill script
         run: python scripts/build_greenhouse_slug_table.py
