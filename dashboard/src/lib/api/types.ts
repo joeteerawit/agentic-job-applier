@@ -29,6 +29,10 @@ export interface SourceBreakdownDto {
   readonly source: string;
   readonly count: number;
   readonly pct: number;
+  /** Jobs that passed AI screening. */
+  readonly qualified: number;
+  /** Jobs with a submitted application. */
+  readonly applied: number;
 }
 
 /** One pipeline funnel row returned by dashboard stats endpoint. */

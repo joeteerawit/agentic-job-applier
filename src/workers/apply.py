@@ -18,7 +18,9 @@ from datetime import datetime
 from datetime import timedelta
 from datetime import timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
+import httpx
 from loguru import logger
 
 from src.agents.apply_worker.browser import apply_to_job as apply_to_job
@@ -30,10 +32,12 @@ from src.agents.apply_worker.finisher_integration import (
     safe_mode_from_env,
 )
 from src.agents.apply_worker.schemas import ApplyOutcome
+from src.agents.apply_worker.schemas import ApplyRunResult
 from src.database._mixins.system_settings import APPLY_MODE_KEY
 from src.database.db_manager import ClaimOwnershipError
 from src.database.db_manager import DEFAULT_APPLY_CLAIM_LEASE_SECONDS
 from src.database.db_manager import DatabaseManager
+from src.fetchers.job_page import find_employer_posting
 from src.utils.cost_tracking import PIPELINE_STAGE_APPLY
 from src.utils.cost_tracking import check_budget_before_claim
 from src.utils.cost_tracking import record_apply_browser_stub
@@ -53,6 +57,10 @@ DEFAULT_APPLY_RETRY_BACKOFF_MULTIPLIER = 2
 DEFAULT_APPLY_OUTPUT_DIR = "data/apply_runs"
 SQLITE_UTC_TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
 HUMAN_REVIEW_HANDOFF_OUTCOME = ApplyOutcome.NEEDS_REVIEW.value
+# Boards that ask for a login before showing the application form.
+LOGIN_WALLED_HOSTS = frozenset({"himalayas.app"})
+# Employers whose form disqualifies AI-written answers: the user applies alone.
+NO_AI_COMPANIES = frozenset({"canonical"})
 AUTO_SUBMIT_DISABLED_MESSAGE = (
     "Auto-submit is disabled in this release. "
     "Forms will be filled but not submitted."
@@ -637,18 +645,72 @@ async def _process_apply_row(
 
     finisher_context = _build_finisher_context(claimed_row)
 
+    # A login-walled board is useless to the browser, so apply on the
+    # employer's own board instead, or leave the link for the user.
+    login_walled = urlparse(source_url).hostname in LOGIN_WALLED_HOSTS
+    if login_walled:
+        try:
+            employer_posting = await find_employer_posting(
+                str(claimed_row["company"]),
+                str(claimed_row["title"]),
+                str(claimed_row["description"] or ""),
+            )
+        except httpx.HTTPError as exc:
+            await _handle_apply_failure(
+                db=db,
+                run_id=run_id,
+                claim_token=apply_claim_token,
+                review_run_id=review_run_id,
+                job_hash=job_hash,
+                error=f"Could not look up the employer's job board: {exc}",
+                outcome=ApplyOutcome.FAILED_NAVIGATION.value,
+                max_retries=max_retries,
+                backoff_seconds=backoff_seconds,
+                backoff_multiplier=backoff_multiplier,
+                work_executed=False,
+            )
+            return 1
+        if employer_posting is not None:
+            source_url = employer_posting.source_url
+            login_walled = False
+            logger.info("Applying at the employer instead: {}", source_url)
+            if not await db.move_job_to_employer_url(job_hash, source_url):
+                await _handle_apply_failure(
+                    db=db,
+                    run_id=run_id,
+                    claim_token=apply_claim_token,
+                    review_run_id=review_run_id,
+                    job_hash=job_hash,
+                    error=f"Duplicate of a job already tracked at {source_url}",
+                    outcome=None,
+                    max_retries=0,  # Terminal, no retry
+                    backoff_seconds=backoff_seconds,
+                    backoff_multiplier=backoff_multiplier,
+                    work_executed=False,
+                )
+                return 1
+
+    no_ai = str(claimed_row.get("company") or "").strip().lower() in NO_AI_COMPANIES
+
     # Run the browser automation
     try:
-        result = await apply_to_job(
-            cdp_url=cdp_url,
-            source_url=source_url,
-            resume_pdf_path=resume_pdf_path,
-            job_hash=job_hash,
-            artifact_dir=artifact_dir,
-            dry_run=dry_run,
-            finisher_context=finisher_context,
-            apply_run_id=run_id,
-        )
+        if login_walled or no_ai:
+            result = ApplyRunResult(
+                success=True,
+                outcome=ApplyOutcome.NEEDS_REVIEW,
+                page_url=source_url,
+            )
+        else:
+            result = await apply_to_job(
+                cdp_url=cdp_url,
+                source_url=source_url,
+                resume_pdf_path=resume_pdf_path,
+                job_hash=job_hash,
+                artifact_dir=artifact_dir,
+                dry_run=dry_run,
+                finisher_context=finisher_context,
+                apply_run_id=run_id,
+            )
     except Exception as exc:
         logger.exception(
             "Browser automation failed for job_hash={}: {}",

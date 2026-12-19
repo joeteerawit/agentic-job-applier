@@ -15,6 +15,7 @@ import { useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   Briefcase,
+  Globe,
   Eye,
   AlertCircle,
   CreditCard,
@@ -141,6 +142,13 @@ export function CommandBar({ open, onClose, onAction }: CommandBarProps): JSX.El
         icon: Briefcase,
         group: "Navigate",
         execute: () => navigate("/jobs"),
+      },
+      {
+        id: "nav-sources",
+        label: "Job Sources",
+        icon: Globe,
+        group: "Navigate",
+        execute: () => navigate("/sources"),
       },
       {
         id: "nav-human-review",

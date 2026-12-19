@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -68,30 +69,40 @@ async def get_dashboard_stats() -> dict[str, object]:
 
         source_cursor = await conn.execute(
             """
-            SELECT source, COUNT(*) AS count
+            SELECT
+                source,
+                COUNT(*) AS count,
+                SUM(status IN ('QUALIFIED', 'APPLIED', 'REJECTED')) AS qualified,
+                SUM(
+                    status = 'APPLIED'
+                    OR job_hash IN (
+                        SELECT job_hash FROM apply_runs WHERE outcome = 'SUBMITTED'
+                    )
+                ) AS applied
             FROM job_postings
             GROUP BY source
-            ORDER BY count DESC
             """
         )
         source_rows = await source_cursor.fetchall()
-        source_counts: dict[str, int] = {}
+        # Many raw sources (one per company board) collapse into one label.
+        source_counts: dict[str, Counter[str]] = {}
         for row in source_rows:
-            source_label = _source_label(str(row["source"]))
-            source_counts[source_label] = source_counts.get(source_label, 0) + int(
-                row["count"] or 0
-            )
+            counts = source_counts.setdefault(_source_label(str(row["source"])), Counter())
+            for key in ("count", "qualified", "applied"):
+                counts[key] += int(row[key] or 0)
 
-        source_total = sum(source_counts.values())
+        source_total = sum(counts["count"] for counts in source_counts.values())
         source_breakdown = [
             {
                 "source": source_label,
-                "count": count,
-                "pct": 0.0 if source_total == 0 else (count / source_total) * 100.0,
+                "count": counts["count"],
+                "pct": 0.0 if source_total == 0 else (counts["count"] / source_total) * 100.0,
+                "qualified": counts["qualified"],
+                "applied": counts["applied"],
             }
-            for source_label, count in sorted(
+            for source_label, counts in sorted(
                 source_counts.items(),
-                key=lambda item: item[1],
+                key=lambda item: item[1]["count"],
                 reverse=True,
             )
         ]

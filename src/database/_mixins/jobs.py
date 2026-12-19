@@ -92,6 +92,64 @@ class JobsMixin(_BaseMixin):
         row = await cursor.fetchone()
         return dict(row) if row else None
 
+    async def get_job_by_source_url(self, source_url: str) -> Optional[JSONObject]:
+        """Fetch the oldest job row that points at one posting link.
+
+        Purpose:
+            Recognize a posting that another source already brought in.
+        Args:
+            self: The database manager performing the lookup.
+            source_url: Exact posting link.
+        Output:
+            Returns the matching row as a dictionary, or `None`.
+        """
+
+        cursor = await self._require_conn().execute(
+            "SELECT * FROM job_postings WHERE source_url = ? ORDER BY id LIMIT 1",
+            (source_url,),
+        )
+        row = await cursor.fetchone()
+        return dict(row) if row else None
+
+    async def move_job_to_employer_url(self, job_hash: str, source_url: str) -> bool:
+        """Point an aggregator job at the employer's own posting.
+
+        Purpose:
+            Apply at the employer once, even when its board was crawled too.
+            If another live job has the link, this one is filtered instead.
+        Args:
+            self: The database manager performing the update.
+            job_hash: Aggregator job to move.
+            source_url: The employer's posting link.
+        Output:
+            Returns `True` when the job now has the link and `False` when it
+            was filtered as a duplicate.
+        """
+
+        conn = self._require_conn()
+        cursor = await conn.execute(
+            """
+            UPDATE job_postings
+            SET source_url = ?1
+            WHERE job_hash = ?2
+              AND NOT EXISTS (
+                  SELECT 1 FROM job_postings other
+                  WHERE other.source_url = ?1
+                    AND other.job_hash <> ?2
+                    AND other.status IN ('NEW', 'QUALIFIED', 'APPLIED')
+              )
+            """,
+            (source_url, job_hash),
+        )
+        moved = cursor.rowcount == 1
+        if not moved:
+            await conn.execute(
+                "UPDATE job_postings SET status = 'FILTERED' WHERE job_hash = ?",
+                (job_hash,),
+            )
+        await conn.commit()
+        return moved
+
     async def get_job_by_id(self, job_id: int) -> Optional[JSONObject]:
         """Fetch one job row by its numeric primary key.
 

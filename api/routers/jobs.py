@@ -9,6 +9,8 @@ from fastapi import Query
 from fastapi.responses import FileResponse
 
 from src.database.db_manager import DatabaseManager
+from src.fetchers.job_page import PostingUnavailableError
+from src.fetchers.job_page import fetch_posting
 from src.models.job_posting import JobPosting
 
 from api.config import DEFAULT_PAGE_SIZE
@@ -398,6 +400,8 @@ async def import_job_manually(payload: JobImportRequest) -> dict[str, object]:
         `job_postings` schema (column names, NOT NULL fields, status
         CHECK constraint) and participates in dedup. The created row
         starts in `NEW` status and flows through the normal pipeline.
+        A link sent without a title is opened to read the job's details,
+        because screening rejects a posting that has no description.
     Args:
         payload: Import request body with mode (`url` or `text`) and
             optional company/title/location/description/url fields.
@@ -405,7 +409,8 @@ async def import_job_manually(payload: JobImportRequest) -> dict[str, object]:
         Returns `{ok, job_hash, job_id, duplicate}` where `duplicate` is
         `True` when an identical row already existed (dedup hit).
     Raises:
-        HTTPException: 422 when mode-specific required fields are missing.
+        HTTPException: 422 when mode-specific required fields are missing
+            or the linked page cannot be read.
     """
 
     from api import main as _main  # noqa: PLC0415 — late import for monkeypatch hook
@@ -424,23 +429,40 @@ async def import_job_manually(payload: JobImportRequest) -> dict[str, object]:
             message="Title is required when mode is 'text'.",
         )
 
-    posting = JobPosting(
-        source=MANUAL_IMPORT_SOURCE,
-        source_url=payload.url or "",
-        company=payload.company or "Unknown",
-        title=payload.title or "Imported Job",
-        location=payload.location,
-        description=payload.description or "",
-    )
+    if payload.mode == "url" and payload.url and not payload.title:
+        try:
+            posting = await fetch_posting(payload.url)
+        except PostingUnavailableError as exc:
+            _raise_api_error(
+                status_code=422,
+                code="JOB_PAGE_UNREADABLE",
+                message=f"{exc} Use Paste Description instead.",
+            )
+    else:
+        posting = JobPosting(
+            source=MANUAL_IMPORT_SOURCE,
+            source_url=payload.url or "",
+            company=payload.company or "Unknown",
+            title=payload.title or "Imported Job",
+            location=payload.location,
+            description=payload.description or "",
+        )
     row = posting.to_db_dict()
 
     db_path = str(_main.resolve_database_path())
     async with DatabaseManager(db_path) as db:
         await db.create_tables()
-        inserted = await db.insert_job(row)
+        # Discovery may already have this posting under another hash, and a
+        # second row could lead to a second application.
+        stored = (
+            await db.get_job_by_source_url(posting.source_url)
+            if posting.source_url
+            else None
+        )
+        inserted = stored is None and await db.insert_job(row)
         # Look up the row regardless of insert outcome so duplicates also
         # return the existing job_id rather than failing the user's action.
-        stored = await db.get_job_by_hash(posting.job_hash)
+        stored = stored or await db.get_job_by_hash(posting.job_hash)
 
     if stored is None:
         # Should be unreachable — insert_job either inserts or finds a duplicate
@@ -455,7 +477,7 @@ async def import_job_manually(payload: JobImportRequest) -> dict[str, object]:
     # so mypy is satisfied without losing the int round-trip from SQLite.
     return {
         "ok": True,
-        "job_hash": posting.job_hash,
+        "job_hash": str(stored["job_hash"]),
         "job_id": int(str(stored["id"])),
         "duplicate": not inserted,
     }
