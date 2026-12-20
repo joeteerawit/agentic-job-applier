@@ -544,6 +544,16 @@ def test_normalize_apply_url_appends_apply_for_lever_postings() -> None:
     ) == "https://jobs.lever.co/weride/abc-123/apply"
 
 
+def test_normalize_apply_url_opens_the_ashby_form() -> None:
+    """An Ashby posting link opens its form; a company board is left alone."""
+
+    assert browser._normalize_apply_url(
+        "https://jobs.ashbyhq.com/acme/abc?utm_source=x"
+    ) == "https://jobs.ashbyhq.com/acme/abc/application"
+    board = "https://jobs.ashbyhq.com/acme"
+    assert browser._normalize_apply_url(board) == board
+
+
 def test_normalize_apply_url_idempotent_for_lever_apply_paths() -> None:
     """A URL already ending in /apply must not be rewritten twice."""
 

@@ -109,6 +109,10 @@ google-chrome --remote-debugging-port=9222 &
 "C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222
 ```
 
+On macOS, `scripts/chrome.sh` starts a separate Chrome without a window on port
+9223 (set `CHROME_CDP_URL` to match), so it never takes the focus. Run
+`scripts/chrome.sh window` when you need to sign in or check an extension.
+
 The top-bar **Chrome ready / offline** chip mirrors reachability and
 shows the right command for your OS. The apply loop sleeps without
 claiming whenever Chrome is unreachable, so closing Chrome never

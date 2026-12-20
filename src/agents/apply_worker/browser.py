@@ -150,6 +150,8 @@ def _normalize_apply_url(source_url: str) -> str:
     programmatic navigation" failure mode.
 
     Lever: ``jobs.lever.co/{co}/{uuid}`` → ``…/{uuid}/apply``.
+    Ashby: ``jobs.ashbyhq.com/{co}/{uuid}`` → ``…/{uuid}/application``; the
+    posting page has no file input, so the resume upload would fail there.
     """
 
     parsed = urlparse(source_url)
@@ -157,6 +159,10 @@ def _normalize_apply_url(source_url: str) -> str:
         path = parsed.path.rstrip("/")
         if path and not path.endswith("/apply"):
             return f"{parsed.scheme}://{parsed.netloc}{path}/apply"
+    if parsed.netloc == "jobs.ashbyhq.com":
+        path = parsed.path.rstrip("/")
+        if path.count("/") == 2:
+            return f"{parsed.scheme}://{parsed.netloc}{path}/application"
     return source_url
 
 
