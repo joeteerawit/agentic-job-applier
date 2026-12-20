@@ -249,3 +249,10 @@ def test_prompt_has_no_hardcoded_candidate_answers() -> None:
     for personal_value in ("Gainesville", "Florida", "male", "return to school"):
         assert personal_value not in rendered
     assert "residence is NOT citizenship" in rendered
+
+
+def test_salary_is_answered_only_from_the_expected_figure() -> None:
+    """Salary is filled from the profile's expected figure and deferred without it."""
+
+    assert "Tier 1 when `apply_prefs.compensation.expected_salary_usd` is set" in BASE
+    assert "salary expectations without that figure" in BASE
