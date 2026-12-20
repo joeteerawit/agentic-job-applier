@@ -66,7 +66,8 @@ _FIELD_SCAN_JS = """
         if (!shell) return null;
         const sv = shell.querySelector(
             '.select__single-value, [class*="single-value"], ' +
-            '[class*="singleValue"]'
+            '[class*="singleValue"], [class*="multi-value__label"], ' +
+            '[class*="multiValueLabel"]'
         );
         if (sv && sv.textContent && sv.textContent.trim()) {
             return sv.textContent.trim();
