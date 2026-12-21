@@ -58,7 +58,7 @@ DEFAULT_APPLY_OUTPUT_DIR = "data/apply_runs"
 SQLITE_UTC_TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
 HUMAN_REVIEW_HANDOFF_OUTCOME = ApplyOutcome.NEEDS_REVIEW.value
 # Boards that ask for a login before showing the application form.
-LOGIN_WALLED_HOSTS = frozenset({"himalayas.app"})
+LOGIN_WALLED_HOSTS = frozenset({"himalayas.app", "linkedin.com"})
 # Employers whose form disqualifies AI-written answers: the user applies alone.
 NO_AI_COMPANIES = frozenset({"canonical"})
 AUTO_SUBMIT_DISABLED_MESSAGE = (
@@ -647,7 +647,10 @@ async def _process_apply_row(
 
     # A login-walled board is useless to the browser, so apply on the
     # employer's own board instead, or leave the link for the user.
-    login_walled = urlparse(source_url).hostname in LOGIN_WALLED_HOSTS
+    # LinkedIn uses a subdomain per country, and automation there risks the
+    # user's signed-in account, so its pages are never opened.
+    host = urlparse(source_url).hostname or ""
+    login_walled = ".".join(host.split(".")[-2:]) in LOGIN_WALLED_HOSTS
     if login_walled:
         try:
             employer_posting = await find_employer_posting(

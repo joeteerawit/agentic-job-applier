@@ -293,11 +293,6 @@ greenhouse_companies:
     industry: software_tech
     priority: 2
 
-  Temporal:
-    greenhouse_id: "temporaltechnologies"
-    industry: software_tech
-    priority: 2
-
   Miro:
     greenhouse_id: "realtimeboardglobal"
     industry: software_tech
@@ -455,9 +450,9 @@ ashby_companies:
     priority: 2
 
   # Pre-IPO AI Unicorns
-  Cursor:
-    board_id: "cursor"
-    priority: 1
+  Temporal:
+    board_id: "temporal"
+    priority: 2
   Perplexity:
     board_id: "perplexity"
     priority: 1
@@ -579,7 +574,7 @@ github_repos:
 # ── Remote-only boards: Remotive, Himalayas, Working Nomads ─────────
 remote_boards:
   enabled: true
-  interval_hours: 6   # Remotive allows at most 4 requests per day.
+  interval_hours: 1   # Remotive always waits 6: it allows 4 requests per day.
   country: "TH"       # Himalayas: only jobs open to this country ("" = any).
   community_boards:
     - elixirjobs

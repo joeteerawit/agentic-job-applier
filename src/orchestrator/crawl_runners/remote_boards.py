@@ -26,7 +26,8 @@ from src.orchestrator.insert_pipeline import (
 from src.utils.deduplicator import Deduplicator
 from src.utils.logger import log_crawl_summary
 
-DEFAULT_INTERVAL_HOURS = 6  # Remotive allows at most four requests per day.
+DEFAULT_INTERVAL_HOURS = 6
+REMOTIVE_MIN_INTERVAL_HOURS = 6  # Remotive allows at most four requests per day.
 
 
 async def _crawled_recently(
@@ -115,7 +116,12 @@ async def fetch_remote_board_jobs(
 
     discovered = new = succeeded = failed = 0
     for source, label, fetcher in crawls:
-        if await _crawled_recently(db, source, label, interval_hours):
+        wait_hours = (
+            max(interval_hours, REMOTIVE_MIN_INTERVAL_HOURS)
+            if source == "remotive"
+            else interval_hours
+        )
+        if await _crawled_recently(db, source, label, wait_hours):
             logger.debug("Skipping {} '{}': crawled recently", source, label)
             continue
 

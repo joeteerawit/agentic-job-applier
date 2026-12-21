@@ -19,6 +19,7 @@ from src.workers import apply as apply_worker
 TEXT = "Build reliable payment systems in Elixir with a small remote team. " * 6
 EMPLOYER_URL = "https://job-boards.greenhouse.io/acme/jobs/42"
 HIMALAYAS_URL = "https://himalayas.app/companies/acme/jobs/backend-engineer"
+LINKEDIN_URL = "https://br.linkedin.com/jobs/view/backend-engineer-at-acme-4490379952"
 
 
 def _posting(title: str = "Backend Engineer", text: str = TEXT) -> JobPosting:
@@ -167,6 +168,7 @@ def test_import_reads_link_and_reuses_discovered_job(
     assert closed.json()["code"] == "JOB_PAGE_UNREADABLE"
 
 
+@pytest.mark.parametrize("listing_url", [HIMALAYAS_URL, LINKEDIN_URL])
 @pytest.mark.parametrize(
     ("case", "opened", "run", "job_status"),
     [
@@ -177,13 +179,14 @@ def test_import_reads_link_and_reuses_discovered_job(
         ("board down", [], ("FAILED", "FAILED_NAVIGATION"), "QUALIFIED"),
     ],
 )
-def test_himalayas_job_is_applied_at_the_employer(
+def test_login_walled_job_is_applied_at_the_employer(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     case: str,
     opened: list[str],
     run: tuple[str, str | None],
     job_status: str,
+    listing_url: str,
 ) -> None:
     """Open only employer forms, never the login page, and never apply twice."""
 
@@ -206,7 +209,7 @@ def test_himalayas_job_is_applied_at_the_employer(
         )
 
     async def scenario() -> tuple[tuple[str, str | None], str, int]:
-        """Run the worker once on one Himalayas job.
+        """Run the worker once on one login-walled job.
 
         Purpose:
             Exercise the claim, the lookup and what gets stored.
@@ -223,7 +226,7 @@ def test_himalayas_job_is_applied_at_the_employer(
             assert db.conn is not None
             job = JobPosting(
                 source="himalayas",
-                source_url=HIMALAYAS_URL,
+                source_url=listing_url,
                 company="Acme",
                 title="Backend Engineer",
                 description=TEXT,

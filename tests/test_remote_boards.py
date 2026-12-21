@@ -72,10 +72,23 @@ async def test_boards_are_throttled_and_fail_independently(
         second = await fetch_remote_board_jobs(
             {"country": "TH"}, db, dedup, default_search_terms=["a", "b"]
         )
+        assert db.conn is not None
+        await db.conn.execute(
+            "UPDATE crawl_history SET started_at = datetime('now', '-2 hours')"
+        )
+        calls_before_hourly = len(calls)
+        await fetch_remote_board_jobs(
+            {"country": "TH", "interval_hours": 1}, db, dedup,
+            default_search_terms=["a"],
+        )
 
     assert first == (1, 1, 3, 1)
     assert second == (0, 0, 0, 0)
-    assert calls == ["remotive", "nomads", "himalayas", "himalayas"]
+    assert calls[:calls_before_hourly] == [
+        "remotive", "nomads", "himalayas", "himalayas",
+    ]
+    # Remotive allows four requests a day, however short the interval is.
+    assert calls[calls_before_hourly:] == ["nomads", "himalayas"]
 
 
 def test_himalayas_keeps_country_limits_and_annualizes_pay() -> None:
