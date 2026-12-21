@@ -61,6 +61,8 @@ _SUBMIT_SUCCESS_WAIT_TIMEOUT_MS: int = 15_000
 
 # Wait budget after submit click for URL navigation OR success element.
 _SUBMIT_URL_WAIT_TIMEOUT_MS: int = 5_000
+# Greenhouse uploads the resume first and only then opens /confirmation.
+_GREENHOUSE_URL_WAIT_TIMEOUT_MS: int = 30_000
 
 # ATS-specific submit button selectors used by ``try_submit_and_classify``.
 # Greenhouse's job-boards.greenhouse.io React UI renders the form as
@@ -319,18 +321,23 @@ async def try_submit_and_classify(
         # The click may have landed before the error, so never auto-retry.
         return ApplyOutcome.NEEDS_REVIEW, [f"submit_click_failed: {exc}"]
 
-    # Wait up to 5s for the URL to change (the canonical success signal).
+    # Wait for the URL to change (the canonical success signal).
+    url_wait_ms = (
+        _GREENHOUSE_URL_WAIT_TIMEOUT_MS
+        if ats_platform == ATSPlatform.GREENHOUSE
+        else _SUBMIT_URL_WAIT_TIMEOUT_MS
+    )
     try:
         await page.wait_for_url(
             lambda url: url != pre_submit_url,
-            timeout=_SUBMIT_URL_WAIT_TIMEOUT_MS,
+            timeout=url_wait_ms,
         )
         logger.info("Submit succeeded — URL changed to {}", page.url)
         return ApplyOutcome.SUBMITTED, []
     except Exception:
         logger.info(
             "Submit waited {}ms without URL change; scraping toasts",
-            _SUBMIT_URL_WAIT_TIMEOUT_MS,
+            url_wait_ms,
         )
 
     if ats_platform == ATSPlatform.ASHBY:
@@ -362,7 +369,15 @@ async def try_submit_and_classify(
         return ApplyOutcome.NEEDS_REVIEW, toast_texts
 
     # A retry here could send the same application twice; let a human check.
-    logger.warning("Submit could not be confirmed; leaving as NEEDS_REVIEW")
+    # Keep what the page says, because the tab is closed right after this.
+    try:
+        page_end = " ".join((await page.locator("body").inner_text()).split())[-600:]
+    except Exception as exc:
+        page_end = f"unreadable: {exc}"
+    logger.warning(
+        "Submit could not be confirmed; leaving as NEEDS_REVIEW. Page ends with: {}",
+        page_end,
+    )
     return ApplyOutcome.NEEDS_REVIEW, [
         "submit_unconfirmed: check your email before applying again"
     ]
