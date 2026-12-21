@@ -233,6 +233,8 @@ class ApplyMixin(_BaseMixin):
                   -- NO_IMPROVEMENT ships the base resume, like BASE.
                   AND rr.verdict IN ('PASS', 'TAILORED', 'BASE', 'NO_IMPROVEMENT')
                   AND jp.status = 'QUALIFIED'
+                  -- Some LinkedIn cards arrive without a link to open.
+                  AND jp.source_url LIKE 'http%'
                   AND NOT EXISTS (
                       SELECT 1 FROM apply_runs ar
                       -- Per job: a second resume version is not a new application.
@@ -408,7 +410,80 @@ class ApplyMixin(_BaseMixin):
             raise ClaimOwnershipError(
                 f"Apply run {run_id} is not owned by the provided claim token"
             )
+        if outcome == "SUBMITTED":
+            await self._mark_job_submitted(run_id=run_id)
         await conn.commit()
+
+    async def _mark_job_submitted(self, *, run_id: int) -> None:
+        """Record a sent application so its job leaves the review queue.
+
+        Purpose:
+            Without this, a job sent on a later attempt keeps the pending
+            handoff of the earlier one and still shows as awaiting review.
+        Args:
+            self: The database manager updating the job.
+            run_id: Primary key of the submitted `apply_runs` row.
+        Output:
+            Returns `None`. The caller commits, so both writes land together.
+        """
+
+        conn = self._require_conn()
+        # The dashboard counts sent applications from APPROVED handoffs.
+        await conn.execute(
+            """
+            INSERT INTO apply_handoffs (
+                apply_run_id, job_hash, review_run_id, handoff_status,
+                apply_outcome, resume_source, resume_pdf_path,
+                confidence_score, ats_platform, page_url,
+                reviewer_notes, reviewed_at
+            )
+            SELECT id, job_hash, review_run_id, 'APPROVED',
+                   outcome, resume_source, resume_pdf_path,
+                   confidence_score, ats_platform, page_url,
+                   'Submitted automatically', completed_at
+            FROM apply_runs
+            WHERE id = ?
+            ON CONFLICT(apply_run_id) DO NOTHING
+            """,
+            (run_id,),
+        )
+        await self._close_older_handoffs(run_id=run_id)
+        await conn.execute(
+            """
+            UPDATE job_postings
+            SET status = 'APPLIED', updated_at = CURRENT_TIMESTAMP
+            WHERE job_hash = (SELECT job_hash FROM apply_runs WHERE id = ?)
+            """,
+            (run_id,),
+        )
+
+    async def _close_older_handoffs(self, *, run_id: int) -> None:
+        """Close the pending handoffs that a newer attempt replaces.
+
+        Purpose:
+            Keep at most one open review item per job.
+        Args:
+            self: The database manager closing the handoffs.
+            run_id: Primary key of the newer attempt, which has its own handoff.
+        Output:
+            Returns `None`. The caller commits.
+        """
+
+        await self._require_conn().execute(
+            """
+            UPDATE apply_handoffs
+            SET handoff_status = 'REJECTED',
+                reviewer_notes = 'Replaced by a later attempt',
+                reviewed_at = CURRENT_TIMESTAMP,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE handoff_status = 'PENDING_REVIEW'
+              AND apply_run_id < ?
+              AND job_hash = (
+                  SELECT job_hash FROM apply_handoffs WHERE apply_run_id = ?
+              )
+            """,
+            (run_id, run_id),
+        )
 
     async def record_apply_failure(
         self,
@@ -585,6 +660,7 @@ class ApplyMixin(_BaseMixin):
                 finisher_diagnostics_json,
             ),
         )
+        await self._close_older_handoffs(run_id=apply_run_id)
         await conn.commit()
 
     async def get_apply_handoffs(

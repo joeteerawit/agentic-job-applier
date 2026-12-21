@@ -171,7 +171,7 @@ def test_import_reads_link_and_reuses_discovered_job(
     ("case", "opened", "run", "job_status"),
     [
         ("no AI allowed", [], ("SUCCESS", "NEEDS_REVIEW"), "QUALIFIED"),
-        ("match", [EMPLOYER_URL], ("SUCCESS", "SUBMITTED"), "QUALIFIED"),
+        ("match", [EMPLOYER_URL], ("SUCCESS", "SUBMITTED"), "APPLIED"),
         ("no match", [], ("SUCCESS", "NEEDS_REVIEW"), "QUALIFIED"),
         ("already tracked", [], ("FAILED", None), "FILTERED"),
         ("board down", [], ("FAILED", "FAILED_NAVIGATION"), "QUALIFIED"),
@@ -276,4 +276,5 @@ def test_himalayas_job_is_applied_at_the_employer(
 
     assert visited == opened
     assert (run_result, status) == (run, job_status)
-    assert handoffs == (1 if case in {"no match", "no AI allowed"} else 0)
+    # A submitted job keeps an approved handoff as its record.
+    assert handoffs == (1 if case in {"match", "no match", "no AI allowed"} else 0)
