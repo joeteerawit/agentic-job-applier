@@ -340,13 +340,14 @@ class LinkedInFetcher(BaseFetcher):
             A :class:`JobPosting` if the card contains enough data, or
             ``None`` if essential fields are missing.
         """
+        # Cards link to the country site of the job, such as br.linkedin.com.
         url_match = re.search(
-            r'href="(https://www\.linkedin\.com/jobs/view/[^"?]+)',
+            r'href="(https://[a-z]+\.linkedin\.com/jobs/view/[^"?]+)',
             card_html,
         )
         job_url = url_match.group(1) if url_match else ""
 
-        job_id_match = re.search(r"/jobs/view/(\d+)", job_url)
+        job_id_match = re.search(r"/jobs/view/(?:.*-)?(\d+)$", job_url)
         job_id = job_id_match.group(1) if job_id_match else ""
 
         title_match = re.search(

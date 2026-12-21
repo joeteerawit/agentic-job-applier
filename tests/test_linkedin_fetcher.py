@@ -224,6 +224,27 @@ def test_parse_single_card_extracts_fields_from_minimal_html() -> None:
     assert "linkedin.com/jobs/view/123" in result.source_url
 
 
+def test_parse_single_card_keeps_country_site_link() -> None:
+    """Verify a card linking to a country site keeps its link and job id.
+
+    Purpose:
+        Worldwide searches return links such as br.linkedin.com, and a job
+        without a link cannot be opened or applied to.
+    Args:
+        None.
+    Returns:
+        None; asserts the link and the id.
+    """
+    link = "https://br.linkedin.com/jobs/view/devops-24-7-at-acme-4490379952"
+    card = _MINIMAL_CARD_HTML.replace("https://www.linkedin.com/jobs/view/123", link)
+
+    result = _make_fetcher()._parse_single_card(card)
+
+    assert result is not None
+    assert result.source_url == link
+    assert result.raw_data["job_id"] == "4490379952"
+
+
 # ---------------------------------------------------------------------------
 # get_source_name tests
 # ---------------------------------------------------------------------------

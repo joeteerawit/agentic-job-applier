@@ -19,6 +19,7 @@ from src.agents.root_apply_decider import (
     map_decision_to_status,
     run_gate_with_provider,
 )
+from src.agents.resume_tailor.jd_enricher import _maybe_enrich_job_description
 from src.database._mixins.system_settings import GATE_MODE_KEY
 from src.database.db_manager import DatabaseManager
 from src.providers.factory import build_provider_from_env
@@ -234,6 +235,9 @@ async def _process_once(
             logger.warning("Skipping job without job_hash")
             continue
         job_hash: str = job_hash_raw
+
+        # LinkedIn cards carry no description, so the decision needs it first.
+        job = await _maybe_enrich_job_description(db=db, job_row=job, job_hash=job_hash)
 
         # Each job is isolated so a single provider or parsing error does not
         # stop the rest of the batch from being evaluated and persisted.

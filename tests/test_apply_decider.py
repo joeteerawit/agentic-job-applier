@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import tempfile
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -18,6 +19,7 @@ from src.agents.root_apply_decider import (
     parse_gate_response,
 )
 from src.agents.root_apply_decider import prompts as decider_prompts
+from src.agents.resume_tailor import jd_enricher
 from src.database.db_manager import DatabaseManager
 from src.models.job_posting import JobPosting
 
@@ -313,18 +315,24 @@ async def test_process_once_records_apply_result(monkeypatch: pytest.MonkeyPatch
     from src.agents.root_apply_decider import GateRunOutcome
     from src.providers.types import CompletionResponse, CostBreakdown, TokenUsage
 
-    async def fake_run_gate_with_provider(**_: object) -> GateRunOutcome:
+    seen: list[str] = []
+
+    async def fake_run_gate_with_provider(
+        *, job: dict[str, object], **_: object
+    ) -> GateRunOutcome:
         """Return a stable fake gate outcome for batch-processing tests.
 
         Purpose:
             Replace the live provider path so the persistence workflow can be
             tested deterministically and without network calls.
         Args:
+            job: Job row the gate would send to the model.
             **_: Ignored keyword arguments from the production call site.
         Output:
             Returns a deterministic `GateRunOutcome`.
         """
 
+        seen.append(str(job["description"]))
         result = GateRunResult(
             decision=ApplyDecision.APPLY,
             debug=GateDebugInfo(
@@ -351,6 +359,12 @@ async def test_process_once_records_apply_result(monkeypatch: pytest.MonkeyPatch
         _worker_gate, "run_gate_with_provider", fake_run_gate_with_provider
     )
 
+    # LinkedIn cards have no description, so the gate must load it first.
+    full_text = "Build software for internal platforms. " * 20
+    monkeypatch.setattr(
+        jd_enricher, "_fetch_linkedin_jd", AsyncMock(return_value=full_text)
+    )
+
     with tempfile.TemporaryDirectory() as tmpdir:
         db_path = Path(tmpdir) / "test.db"
         async with DatabaseManager(str(db_path)) as db:
@@ -358,13 +372,13 @@ async def test_process_once_records_apply_result(monkeypatch: pytest.MonkeyPatch
             await db.migrate_agent_schema()
 
             job = JobPosting(
-                source="test",
+                source="linkedin_devops",
                 source_url="https://example.com/job/1",
                 company="Capital One",
                 title="Technology Internship Program",
                 location="McLean, VA",
                 job_type="Internship",
-                description="Build software for internal platforms.",
+                description="LinkedIn job posting: Technology Internship Program",
                 requirements="Pursuing a bachelor's degree.",
             )
             await db.insert_job(job.to_db_dict())
@@ -381,6 +395,7 @@ async def test_process_once_records_apply_result(monkeypatch: pytest.MonkeyPatch
             stored_job = await db.get_job_by_hash(job.job_hash)
 
     assert processed == 1
+    assert seen == [full_text]
     assert stored_job is not None
     assert stored_job["status"] == "QUALIFIED"
 
